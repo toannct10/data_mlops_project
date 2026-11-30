@@ -11,7 +11,6 @@ import time
 from pathlib import Path
 from urllib.request import Request, urlopen
 
-
 # SHA256 of the original project's cloud identifiers: the guard keeps working
 # without publishing the account or bucket names.
 BLOCKED_BUCKET_SHA256 = "25e53c4ee1240ebb8d4fc28b82d74273a4034c6c0dbba3e64469404b00040f05"

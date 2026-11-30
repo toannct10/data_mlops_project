@@ -1,5 +1,7 @@
 # Foody Intelligence
 
+[![CI](https://github.com/toannct10/data_mlops_project/actions/workflows/ci.yml/badge.svg)](https://github.com/toannct10/data_mlops_project/actions/workflows/ci.yml)
+
 Demo đặt món cho nhà hàng kèm phân tích doanh thu và đánh giá khách hàng bằng AI (Text-to-SQL, RAG, phân tích khía cạnh tiếng Việt).
 
 ```
@@ -45,6 +47,7 @@ python -m pytest
 ## Tài liệu
 
 - [Audit và kế hoạch nâng cấp](docs/PROJECT_AUDIT.md)
+- [CI và image](docs/CI.md)
 - [Nhật ký thay đổi](docs/CHANGELOG.md)
 - [Bộ 50 câu hỏi kiểm thử AI](ALL_50_AI_QUESTIONS.md) và [các câu từng trả lời sai](AI_FAILED_QUESTIONS.md) (kết quả của lần chạy trước, chưa được kiểm chứng lại)
 

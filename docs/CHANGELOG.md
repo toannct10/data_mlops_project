@@ -1,5 +1,12 @@
 # Nhật ký thay đổi
 
+## 30/11/2026 — Giai đoạn 2 (CI)
+
+- File mới: `.github/workflows/ci.yml`, `ruff.toml`, `scripts/ci_check_dags.sh`, `docs/CI.md`.
+- File sửa: `src/portable/control.py` và `src/ui/teammate_ordering/__init__.py` (ruff sửa dòng trống, thứ tự import), `README.md`.
+- Chạy thử local trước khi push: ruff đạt; Compose và Prometheus hợp lệ; gitleaks không phát hiện; image app 22 test đạt và import API được; image Airflow qua `pip check` và import đủ DAG.
+- Kết quả trên GitHub: xem tab Actions.
+
 ## 30/11/2026 — Giai đoạn 0 (mốc chạy thử) và 1 (repository)
 
 ### File đã sửa
