@@ -50,6 +50,7 @@ python -m pytest
 - [Audit và kế hoạch nâng cấp](docs/PROJECT_AUDIT.md)
 - [CI và image](docs/CI.md)
 - [Model và dữ liệu trên S3](docs/ARTIFACTS.md)
+- [Triển khai EC2, Kubernetes, Argo CD và cách bật tắt](docs/DEPLOY.md)
 - [Nhật ký thay đổi](docs/CHANGELOG.md)
 - [Bộ 50 câu hỏi kiểm thử AI](ALL_50_AI_QUESTIONS.md) và [các câu từng trả lời sai](AI_FAILED_QUESTIONS.md) (kết quả của lần chạy trước, chưa được kiểm chứng lại)
 

@@ -1,0 +1,18 @@
+# CI copies this folder to the "deploy" branch and sets newTag to the tested commit SHA.
+# Argo CD watches that branch; do not apply this folder from main by hand.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: foody
+resources:
+- config.yaml
+- storage.yaml
+- postgres.yaml
+- data-init.yaml
+- backend.yaml
+- web.yaml
+- qwen.yaml
+- edge.yaml
+images:
+- name: foody-app
+  newName: ghcr.io/toannct10/data_mlops_project-app
+  newTag: REPLACED_BY_CI

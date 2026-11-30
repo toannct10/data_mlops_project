@@ -17,6 +17,10 @@ Job image chạy sau khi lint đạt. Secret scan chạy song song ở workflow 
 - Image app: `pip check`, pytest, import module API.
 - Image Airflow: `pip check` hai môi trường, import toàn bộ DAG.
 
+## Triển khai
+
+Sau khi cả hai image đạt, job *Publish manifests for Argo CD* cập nhật nhánh `deploy` (xem `DEPLOY.md`). CI cũng kiểm tra manifest Kubernetes (kubeconform) và script shell (shellcheck).
+
 ## Image và phiên bản
 
 Chỉ push khi chạy trên nhánh `main` (không push từ pull request). Tag là SHA đầy đủ của commit, không dùng `latest`:
@@ -43,4 +47,4 @@ Chưa nâng cấp vì có thể làm hỏng chức năng đang chạy; cần m�
 
 ## Chưa có trong CI
 
-Test tích hợp với PostgreSQL, test model, dbt, và triển khai (CD thuộc giai đoạn 4). Lint chưa áp giới hạn độ dài dòng.
+Test tích hợp với PostgreSQL, test model và dbt. Lint chưa áp giới hạn độ dài dòng.

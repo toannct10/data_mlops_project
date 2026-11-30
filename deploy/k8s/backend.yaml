@@ -1,0 +1,96 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rag-backend
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  replicas: 1   # in-process rate limits and workers require a single replica
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: rag-backend}}
+  template:
+    metadata: {labels: {app: rag-backend}}
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      initContainers:
+      - name: wait-for-database
+        image: foody-app
+        command: [python, -m, src.portable.control, bootstrap-ready]
+        env: &database
+        - name: DB_PASSWORD
+          valueFrom: {secretKeyRef: {name: foody-app, key: DB_PASSWORD}}
+        - name: AI_PASSWORD
+          valueFrom: {secretKeyRef: {name: foody-app, key: AI_PASSWORD}}
+        - {name: FOODY_DATABASE_URL, value: "postgresql://foody:$(DB_PASSWORD)@postgres:5432/foody"}
+        - {name: FOODY_AI_DATABASE_URL, value: "postgresql://foody_ai_readonly:$(AI_PASSWORD)@postgres:5432/foody"}
+        volumeMounts:
+        - {name: bootstrap, mountPath: /app/bootstrap, readOnly: true}
+      containers:
+      - name: api
+        image: foody-app
+        command: [uvicorn, app.api:api, --host, 0.0.0.0, --port, "8000"]
+        envFrom: [{configMapRef: {name: foody-config}}]
+        env:
+        - name: DB_PASSWORD
+          valueFrom: {secretKeyRef: {name: foody-app, key: DB_PASSWORD}}
+        - name: AI_PASSWORD
+          valueFrom: {secretKeyRef: {name: foody-app, key: AI_PASSWORD}}
+        - {name: FOODY_DATABASE_URL, value: "postgresql://foody:$(DB_PASSWORD)@postgres:5432/foody"}
+        - {name: FOODY_AI_DATABASE_URL, value: "postgresql://foody_ai_readonly:$(AI_PASSWORD)@postgres:5432/foody"}
+        - {name: FOODY_PUBLIC_ORDERING_DEMO, value: "true"}
+        - name: FOODY_ORDERING_OPERATOR_TOKEN
+          valueFrom: {secretKeyRef: {name: foody-app, key: OPERATOR_TOKEN}}
+        - name: FOODY_PUBLIC_ORDERING_CODE
+          valueFrom: {secretKeyRef: {name: foody-app, key: ORDERING_CODE}}
+        - name: FOODY_PUBLIC_TRACKING_KEY
+          valueFrom: {secretKeyRef: {name: foody-app, key: TRACKING_KEY}}
+        ports: [{containerPort: 8000}]
+        startupProbe:
+          httpGet: {path: /health, port: 8000}
+          periodSeconds: 5
+          timeoutSeconds: 10
+          failureThreshold: 60
+        readinessProbe:
+          httpGet: {path: /health, port: 8000}
+          periodSeconds: 20
+          timeoutSeconds: 10
+        livenessProbe:
+          httpGet: {path: /health, port: 8000}
+          periodSeconds: 30
+          timeoutSeconds: 15
+          failureThreshold: 6
+        resources:
+          requests: {cpu: 250m, memory: 1Gi}
+          limits: {memory: 4Gi}
+        securityContext: {allowPrivilegeEscalation: false}
+        volumeMounts:
+        - {name: data, mountPath: /app/data}
+        - {name: runtime, mountPath: /app/state, subPath: state}
+        - {name: runtime, mountPath: /app/logs, subPath: logs}
+        - {name: runtime, mountPath: /app/outputs, subPath: outputs}
+        - {name: models, mountPath: /app/models, readOnly: true}
+        - {name: reports, mountPath: /app/reports, readOnly: true}
+        - {name: bootstrap, mountPath: /app/bootstrap, readOnly: true}
+        - {name: assets, mountPath: /app/app/assets, readOnly: true}
+      volumes:
+      - name: data
+        persistentVolumeClaim: {claimName: app-data}
+      - name: runtime
+        persistentVolumeClaim: {claimName: app-runtime}
+      - name: models
+        hostPath: {path: /srv/foody/models, type: Directory}
+      - name: reports
+        hostPath: {path: /srv/foody/reports, type: Directory}
+      - name: bootstrap
+        hostPath: {path: /srv/foody/bootstrap, type: Directory}
+      - name: assets
+        hostPath: {path: /srv/foody/app/assets, type: Directory}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: rag-backend
+spec:
+  selector: {app: rag-backend}
+  ports: [{port: 8000, targetPort: 8000}]

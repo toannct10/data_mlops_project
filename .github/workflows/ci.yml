@@ -14,6 +14,7 @@ on:
 permissions:
   contents: read
 
+# Runs on main are queued, so an older run can never deploy after a newer one.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -35,6 +36,14 @@ jobs:
         run: docker run --rm -v "$PWD:/src:ro" -w /src "$RUFF_IMAGE" check --no-cache --output-format github .
       - name: Validate Docker Compose file
         run: docker compose --env-file .env.example -f docker-compose.portable.yml --profile '*' config --quiet
+      - name: Validate Kubernetes manifests
+        run: |
+          kubectl kustomize deploy/k8s > "$RUNNER_TEMP/manifests.yaml"
+          docker run --rm -i ghcr.io/yannh/kubeconform:v0.7.0 -strict -summary -kubernetes-version 1.34.0 -             < "$RUNNER_TEMP/manifests.yaml"
+      - name: Check shell scripts
+        run: >
+          docker run --rm -v "$PWD:/src:ro" -w /src koalaman/shellcheck:v0.11.0
+          deploy/host/bootstrap.sh scripts/ci_check_dags.sh bootstrap/10_restore.sh
       - name: Validate Prometheus configuration and alert rules
         run: >
           docker run --rm -v "$PWD/devops/prometheus:/etc/prometheus:ro" --entrypoint promtool
@@ -131,3 +140,35 @@ jobs:
         run: |
           docker push "$IMAGE"
           echo "Published \`$IMAGE\`" >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    name: Publish manifests for Argo CD
+    needs: [image]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Update the deploy branch with the tested image tag
+        run: |
+          out="$RUNNER_TEMP/deploy"
+          if git fetch --quiet origin deploy; then
+            git worktree add --quiet -B deploy "$out" FETCH_HEAD
+          else
+            git worktree add --quiet --orphan -b deploy "$out"
+          fi
+          rm -rf "$out/deploy"
+          mkdir -p "$out/deploy"
+          cp -r deploy/k8s "$out/deploy/k8s"
+          sed -i "s/newTag: REPLACED_BY_CI/newTag: $GITHUB_SHA/" "$out/deploy/k8s/kustomization.yaml"
+          grep -q "newTag: $GITHUB_SHA" "$out/deploy/k8s/kustomization.yaml"
+          kubectl kustomize "$out/deploy/k8s" > /dev/null
+          cd "$out"
+          git add -A
+          if git diff --cached --quiet; then echo "Nothing to deploy"; exit 0; fi
+          git -c user.name="github-actions[bot]"               -c user.email="41898282+github-actions[bot]@users.noreply.github.com"               commit --quiet -m "Deploy $GITHUB_SHA"
+          git push --quiet origin deploy
+          echo "Deploy branch updated to image tag \`$GITHUB_SHA\`" >> "$GITHUB_STEP_SUMMARY"
+

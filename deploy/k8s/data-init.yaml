@@ -1,0 +1,29 @@
+# One-time copy of the seed data into the writable volume; later runs only check identity.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: data-init
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  backoffLimit: 2
+  template:
+    spec:
+      restartPolicy: Never
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      containers:
+      - name: data-init
+        image: foody-app
+        command: [python, -m, src.portable.control, init-data]
+        envFrom: [{configMapRef: {name: foody-config}}]
+        volumeMounts:
+        - {name: data, mountPath: /app/data}
+        - {name: seed, mountPath: /seed-data, readOnly: true}
+      volumes:
+      - name: data
+        persistentVolumeClaim: {claimName: app-data}
+      - name: seed
+        hostPath: {path: /srv/foody/data, type: Directory}

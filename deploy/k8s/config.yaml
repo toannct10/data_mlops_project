@@ -1,0 +1,30 @@
+# Non-secret settings. Passwords and tokens come from the Secret "foody-app",
+# created on the host by deploy/host/bootstrap.sh and never stored in Git.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: foody-config
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+data:
+  FOODY_PORTABLE: "true"
+  FOODY_PORTABLE_MODE: local
+  FOODY_MODE: local
+  ANALYTICS_BACKEND: postgres
+  FOODY_CROSS_ANALYTICS_BACKEND: postgres
+  QWEN_BASE_URL: http://qwen:8193
+  TEXT_TO_SQL_ENABLED: "true"
+  TEXT_TO_SQL_MAX_ROWS: "100"
+  TEXT_TO_SQL_TIMEOUT_SECONDS: "5"
+  HF_HUB_OFFLINE: "1"
+  TRANSFORMERS_OFFLINE: "1"
+  ANONYMIZED_TELEMETRY: "False"
+  OMP_NUM_THREADS: "1"
+  OPENBLAS_NUM_THREADS: "1"
+  FOODY_LIVE_EVENT_SYNC_ENABLED: "false"
+  FOODY_CLOUD_INCREMENTAL_ENABLED: "false"
+  FOODY_CLOUD_DBT_ENABLED: "false"
+  FOODY_AIRFLOW_MONITOR_ENABLED: "false"
+  AWS_EC2_METADATA_DISABLED: "true"
+  FOODY_PUBLIC_REVIEW_ANALYSIS_ENABLED: "true"
+  FOODY_PUBLIC_REVIEW_STORAGE: postgres
