@@ -45,7 +45,7 @@ Không mở ra Internet: API, PostgreSQL, Qwen, Argo CD.
 1. Push code vào `main`.
 2. CI build, test, push image gắn tag SHA.
 3. Job *Publish manifests* ghi tag mới vào nhánh `deploy` (commit do `github-actions[bot]`, không đụng `main`).
-4. Argo CD phát hiện trong khoảng 3 phút và cập nhật Pod. Ứng dụng gián đoạn ngắn vì dùng chiến lược `Recreate`.
+4. Argo CD phát hiện sau vài phút (đã đo tới khoảng 7 phút) và cập nhật Pod. Ứng dụng gián đoạn ngắn vì dùng chiến lược `Recreate`.
 
 Máy đang tắt thì thay đổi được áp dụng ở lần bật tiếp theo.
 
@@ -88,7 +88,7 @@ Thực hiện thủ công trên AWS Console, lọc theo tag `Project=foody`: t�
 | Phân tích một đánh giá bằng TF-IDF và PhoBERT, gồm nạp model lần đầu | khoảng 17 giây |
 | Cross Analysis đếm đánh giá tiêu cực | khoảng 62 giây |
 | Hỏi đáp RAG với Qwen | khoảng 155 giây, kết thúc bằng câu trả lời trích xuất dự phòng |
-| Push code đến khi Pod chạy image mới | khoảng 5,5 phút |
+| Push code đến khi Pod chạy image mới | 5,5 đến 11 phút (CI khoảng 4–5 phút, còn lại do chu kỳ đọc Git của Argo CD) |
 
 Qwen đọc khoảng 21 token/giây và sinh khoảng 4,5 token/giây; máy có 4 vCPU (2 nhân vật lý). Chưa tối ưu số luồng hay đổi loại máy.
 

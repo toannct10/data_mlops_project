@@ -6,6 +6,7 @@
 - File sửa: `.github/workflows/ci.yml`, `deploy/k8s/kustomization.yaml`, `deploy/host/bootstrap.sh` (mật khẩu Grafana), `deploy/aws/foody-cloud.ps1` (lệnh `monitoring`), `.gitignore`, `README.md`.
 - Đã kiểm tra trên EC2: target, health check, luật cảnh báo, datasource và dashboard Grafana; thử một cảnh báo thật.
 - Lỗi đã sửa: số liệu ổ đĩa trống do dùng mount `/` thay vì `/var`.
+- Sau khi sửa: 14/14 target, ổ đĩa đo được 22,4%, 20 luật cảnh báo hợp lệ, không ô hạ tầng nào trống; đường hầm SSH tới Grafana và Prometheus trả 200.
 
 ## 30/11/2026 — Giai đoạn 4 (Kubernetes, Argo CD, EC2)
 
