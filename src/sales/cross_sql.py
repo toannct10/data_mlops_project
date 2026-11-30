@@ -347,7 +347,9 @@ def _answer_sql(question, plan, backend, gateway_factory):
                 },
                 ensure_ascii=False,
             )
-            for number in range(2):
+            # The answer is already verified; one attempt demonstrates Text-to-SQL without
+            # making the user wait for a second generation.
+            for number in range(1):
                 statement = None
                 try:
                     with gateway_factory() as gateway:
@@ -409,12 +411,14 @@ def _answer_sql(question, plan, backend, gateway_factory):
                             "revenue_definition",
                             "wildcard_select",
                             "cast_type",
+                            "model_busy",
                         }
                         else "query_rejected"
                     )
                     from src.monitoring.metrics import CROSS_CHAT_VALIDATION_FAILURES
 
-                    CROSS_CHAT_VALIDATION_FAILURES.inc()
+                    if reason != "model_busy":
+                        CROSS_CHAT_VALIDATION_FAILURES.inc()
                     attempts.append(
                         {
                             "attempt": number + 1,
@@ -423,13 +427,6 @@ def _answer_sql(question, plan, backend, gateway_factory):
                             "error_category": type(error).__name__,
                             "validated_sql": statement,
                         }
-                    )
-                    user += (
-                        "\nPrevious rejection: "
-                        + reason
-                        + ". Correct only this error. Preserve dimension "
-                        + plan.dimension
-                        + " and expected aliases, exact date bounds and restaurant IDs. One correction only."
                     )
             else:
                 observe_text_to_sql("fallback", 0, 0, (time.perf_counter() - started) * 1000)

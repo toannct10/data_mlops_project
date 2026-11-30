@@ -2,9 +2,11 @@
 
 import json
 import os
+from contextlib import contextmanager
 from functools import lru_cache
 from hashlib import file_digest
 from pathlib import Path
+from threading import Lock
 from time import perf_counter
 
 import requests
@@ -25,6 +27,17 @@ def _model_digest(path, size, modified_ns):
     """Stream the frozen GGUF once per process; stat values invalidate the cache."""
     with path.open("rb") as model_file:
         return file_digest(model_file, "sha256").hexdigest()
+
+
+class ModelBusy(requests.RequestException, ValueError):
+    """The only model slot is occupied.
+
+    Both bases are intentional: every caller already turns a request or value error into its
+    verified fallback, so nobody waits in a queue for a generation that would time out.
+    """
+
+
+_GENERATING = Lock()
 
 
 class LLMGateway:
@@ -117,8 +130,33 @@ class LLMGateway:
             system=system, user=user, response_schema=None, prompt_version=prompt_version, **kwargs
         )
 
+    def _server_busy(self):
+        """True when every slot of the model server is generating (any process may have asked)."""
+        try:
+            response = self.session.get(self.url + "/slots", timeout=2)
+            slots = response.json() if response.status_code == 200 else []
+            return bool(slots) and all(slot.get("is_processing") is True for slot in slots)
+        except (requests.RequestException, ValueError, AttributeError, TypeError):
+            return False  # Unknown state: let the request itself decide.
+
+    @contextmanager
+    def _idle_slot(self):
+        if not _GENERATING.acquire(blocking=False):
+            raise ModelBusy("model_busy")
+        try:
+            if self._server_busy():
+                raise ModelBusy("model_busy")
+            yield
+        finally:
+            _GENERATING.release()
+
     @stage("qwen_inference")
-    def generate(
+    def generate(self, **kwargs):
+        """Generate only when the model is idle; raise ModelBusy instead of queueing."""
+        with self._idle_slot():
+            return self._generate(**kwargs)
+
+    def _generate(
         self,
         *,
         system,

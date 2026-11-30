@@ -59,6 +59,33 @@ def kind(question, module):
     return None
 
 
+# Figures worth showing for each question type; every column stays in the supporting table.
+SHOWN = {
+    "restaurant_comparison": ("delivered_revenue", "negative_reviews", "rating_10"),
+    "revenue_negative": ("delivered_revenue", "negative_reviews"),
+    "causal_food": ("delivered_revenue", "delivered_orders", "cancelled_orders"),
+    "contribution": ("delivered_revenue",),
+    "revenue_cancellation": ("delivered_revenue", "cancellation_rate"),
+    "volume_value": ("total_orders", "aov"),
+    "cancel_exclusion": ("delivered_revenue", "gross_value", "cancelled_orders", "cancelled_value"),
+    "extrema_spread": ("delivered_revenue",),
+    "growth_ranking": ("first_revenue", "second_revenue", "revenue_change"),
+    "growth_sentiment": ("first_revenue", "second_revenue", "first_negative_rate", "second_negative_rate"),
+    "worst_month_revenue": ("negative_reviews", "delivered_revenue"),
+    "worst_month_restaurant": ("negative_reviews", "delivered_revenue"),
+    "sales_leader_sentiment": ("delivered_revenue", "negative_reviews", "eligible_reviews", "negative_rate"),
+    "inverse_months": ("delivered_revenue", "previous_revenue", "negative_reviews", "previous_negative_reviews"),
+    "rating_service": ("rating_10", "service_complaints"),
+    "aspect_comparison": ("food_complaints", "service_complaints"),
+}
+
+
+def present(result, scope):
+    """The explanation carries the conclusion, so it comes before the rows."""
+    rows = rows_text(result["rows"], scope=scope, metrics=SHOWN.get(result["operation"]))
+    return "\n\n".join(part for part in (result["explanation"], rows) if part)
+
+
 @stage("sql_execution")
 def execute(conn, sql, params):
     cursor = conn.execute(sql, params)
@@ -425,13 +452,8 @@ def sales_answer(conn, restaurant_id, question, *, today):
         LABELS as LABELS,  # Compatibility export; preserve the original module namespace.
     )
 
-    text = (
-        rows_text(
-            result["rows"],
-            scope=f"{first or 'toàn bộ dữ liệu đang lưu'} đến {last or 'ngày cuối có bản ghi'}",
-        )
-        + "\n\n"
-        + result["explanation"]
+    text = present(
+        result, f"{first or 'toàn bộ dữ liệu đang lưu'} đến {last or 'ngày cuối có bản ghi'}"
     )
     return {
         "route": "SALES_SQL",

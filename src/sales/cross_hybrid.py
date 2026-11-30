@@ -374,12 +374,11 @@ def dispatch(
         state=state,
         today=vietnam_today(),
     )
-    from src.sales.compound import kind, run
+    from src.sales.compound import kind, present, run
     from src.sales.semantic_plan import plain
     from src.sales.vietnamese import (  # Compatibility export; preserve the original module namespace.
         clean as clean,
     )
-    from src.sales.vietnamese import rows_text
 
     q = plain(question)
     if re.search(r"chung minh chac chan|nguyen nhan duy nhat", q):
@@ -445,11 +444,7 @@ def dispatch(
                 requires_retrieval=operation in {"causal_food", "rating_service"}
                 and bool(result["rows"]),
             )
-            answer = (
-                rows_text(result["rows"], scope=plan.start_date + " đến " + plan.end_date)
-                + "\n\n"
-                + result["explanation"]
-            )
+            answer = present(result, plan.start_date + " đến " + plan.end_date)
             review = None
             if operation == "causal_food" and result["rows"]:
                 from src.sales.complaints import causal_evidence
