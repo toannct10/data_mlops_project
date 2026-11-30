@@ -46,6 +46,8 @@ def test_idle_run_says_no_data_was_processed():
     record = {"status": "SUCCESS", "observed_at_utc": ago(30), "details": {"status": "IDLE"}}
     detail = s.stage_item("dbt models", record, NOW, True)["detail"]
     assert "no new data" in detail and "no data movement recorded" in detail
+    gate = s.stage_item("Sync quality gate", record, NOW, True, moves_data=False)["detail"]
+    assert "movement" not in gate and "processed" in gate
 
 
 def test_sync_backlog_is_graded_by_waiting_time(monkeypatch):

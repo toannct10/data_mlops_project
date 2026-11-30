@@ -326,7 +326,7 @@ def sync_enabled(records):
     return bool(records) or os.getenv("FOODY_PORTABLE_MODE") == "cloud"
 
 
-def stage_item(label, record, now, enabled):
+def stage_item(label, record, now, enabled, *, moves_data=True):
     source = "Airflow task status file"
     if not enabled:
         return item(label, OFF, "Cloud synchronisation has never run here", source)
@@ -348,7 +348,9 @@ def stage_item(label, record, now, enabled):
             detail = f"Checked {age_text(age)}: " + ("no new data to process" if idle else "succeeded")
         else:
             detail = f"STALE: the last result is from {age_text(age)}; current state is unknown"
-    return item(label, status, f"{detail}; {activity}", source, observed)
+    if moves_data:
+        detail = f"{detail}; {activity}"
+    return item(label, status, detail, source, observed)
 
 
 def sync_items(records, database, now):
@@ -357,7 +359,7 @@ def sync_items(records, database, now):
         stage_item("Event export to S3", records.get("outbox_export"), now, enabled),
         stage_item("Snowflake load", records.get("snowflake_load"), now, enabled),
         stage_item("dbt models", records.get("dbt_build"), now, enabled),
-        stage_item("Sync quality gate", records.get("quality_gate"), now, enabled),
+        stage_item("Sync quality gate", records.get("quality_gate"), now, enabled, moves_data=False),
     ]
     source = "PostgreSQL outbox and sync receipts"
     if not enabled:
