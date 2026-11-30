@@ -21,13 +21,19 @@ groups:
         for: 5m
         labels: {severity: critical, component: infrastructure}
         annotations: {summary: "Less than 10 percent of host memory available"}
+      # Inside kind the EC2 disk is visible at /var, not at /.
+      - alert: DiskMetricMissing
+        expr: absent(node_filesystem_size_bytes{mountpoint="/var"})
+        for: 10m
+        labels: {severity: warning, component: monitoring}
+        annotations: {summary: "Disk usage is no longer being measured"}
       - alert: DiskSpaceWarning
-        expr: node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} < 0.20
+        expr: node_filesystem_avail_bytes{mountpoint="/var"} / node_filesystem_size_bytes{mountpoint="/var"} < 0.20
         for: 10m
         labels: {severity: warning, component: infrastructure}
         annotations: {summary: "Less than 20 percent disk space free"}
       - alert: DiskSpaceCritical
-        expr: node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} < 0.10
+        expr: node_filesystem_avail_bytes{mountpoint="/var"} / node_filesystem_size_bytes{mountpoint="/var"} < 0.10
         for: 5m
         labels: {severity: critical, component: infrastructure}
         annotations: {summary: "Less than 10 percent disk space free"}
