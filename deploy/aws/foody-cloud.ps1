@@ -9,9 +9,10 @@ Manage the Foody EC2 demo from Windows.
   .\deploy\aws\foody-cloud.ps1 status
   .\deploy\aws\foody-cloud.ps1 credentials  # prints web password and invitation code
   .\deploy\aws\foody-cloud.ps1 argocd       # Argo CD UI through an SSH tunnel
+  .\deploy\aws\foody-cloud.ps1 monitoring   # Grafana and Prometheus through an SSH tunnel
   .\deploy\aws\foody-cloud.ps1 ssh
 #>
-param([Parameter(Mandatory)][ValidateSet('create','deploy','start','stop','status','credentials','argocd','ssh')][string]$Action,
+param([Parameter(Mandatory)][ValidateSet('create','deploy','start','stop','status','credentials','argocd','monitoring','ssh')][string]$Action,
       [string]$Bucket)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -207,6 +208,16 @@ try {
             Write-Host 'Open https://localhost:8443 (user admin). Press Ctrl+C to close the tunnel.'
             $sshArgs = Get-SshArgs
             & ssh -L 8443:127.0.0.1:8443 @sshArgs 'sudo kubectl --kubeconfig /root/.kube/config -n argocd port-forward svc/argocd-server 8443:443'
+        }
+        'monitoring' {
+            $null = Get-Instance; Update-SshRule
+            Write-Host 'Grafana admin password:'
+            Invoke-Remote "sudo grep '^GRAFANA_PASSWORD=' /opt/foody/secrets.env | cut -d= -f2"
+            Write-Host 'Grafana:    http://localhost:3300 (user admin)'
+            Write-Host 'Prometheus: http://localhost:9390/alerts'
+            Write-Host 'Press Ctrl+C to close the tunnel.'
+            $sshArgs = Get-SshArgs
+            & ssh -t -L 3300:127.0.0.1:3300 -L 9390:127.0.0.1:9390 @sshArgs "sudo bash -c 'export KUBECONFIG=/root/.kube/config; kubectl -n foody port-forward svc/prometheus 9390:9090 & kubectl -n foody port-forward svc/grafana 3300:3000; kill %1'"
         }
         'ssh' { $null = Get-Instance; Update-SshRule; $sshArgs = Get-SshArgs; & ssh @sshArgs }
     }

@@ -83,6 +83,8 @@ if [ ! -f "$secrets" ]; then
     } >"$secrets"
   )
 fi
+# Added after the first release: keep existing values, create only what is missing.
+grep -q '^GRAFANA_PASSWORD=' "$secrets" || echo "GRAFANA_PASSWORD=$(openssl rand -hex 12)" >>"$secrets"
 # shellcheck disable=SC1090
 source "$secrets"
 dashed=${FOODY_PUBLIC_IP//./-}
@@ -103,9 +105,10 @@ kubectl -n foody create secret generic foody-app --dry-run=client -o yaml \
   --from-literal=DB_PASSWORD="$DB_PASSWORD" --from-literal=AI_PASSWORD="$AI_PASSWORD" \
   --from-literal=OPERATOR_TOKEN="$OPERATOR_TOKEN" --from-literal=ORDERING_CODE="$ORDERING_CODE" \
   --from-literal=TRACKING_KEY="$TRACKING_KEY" | kubectl apply -f - >/dev/null
+kubectl -n foody create secret generic foody-grafana --dry-run=client -o yaml \
+  --from-literal=ADMIN_PASSWORD="$GRAFANA_PASSWORD" | kubectl apply -f - >/dev/null
 caddy_image=$(awk '/image: caddy@/ {print $2}' "$REPO/deploy/k8s/edge.yaml")
-hash=$(printf '%s
-' "$WEB_PASSWORD" | docker run --rm -i "$caddy_image" caddy hash-password)
+hash=$(printf '%s\n' "$WEB_PASSWORD" | docker run --rm -i "$caddy_image" caddy hash-password)
 kubectl -n foody create secret generic foody-edge --dry-run=client -o yaml \
   --from-literal=WEB_USER="$WEB_USER" --from-literal=WEB_PASSWORD_HASH="$hash" \
   --from-literal=ORDERING_HOST="$ordering_host" --from-literal=BI_HOST="$bi_host" |

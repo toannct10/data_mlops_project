@@ -38,17 +38,24 @@ jobs:
         run: docker compose --env-file .env.example -f docker-compose.portable.yml --profile '*' config --quiet
       - name: Validate Kubernetes manifests
         run: |
+          bash deploy/prepare-manifests.sh
           kubectl kustomize deploy/k8s > "$RUNNER_TEMP/manifests.yaml"
-          docker run --rm -i ghcr.io/yannh/kubeconform:v0.7.0 -strict -summary -kubernetes-version 1.34.0 -             < "$RUNNER_TEMP/manifests.yaml"
+          docker run --rm -i ghcr.io/yannh/kubeconform:v0.7.0 \
+            -strict -summary -kubernetes-version 1.34.0 - < "$RUNNER_TEMP/manifests.yaml"
       - name: Check shell scripts
         run: >
           docker run --rm -v "$PWD:/src:ro" -w /src koalaman/shellcheck:v0.11.0
-          deploy/host/bootstrap.sh scripts/ci_check_dags.sh bootstrap/10_restore.sh
+          deploy/host/bootstrap.sh deploy/prepare-manifests.sh scripts/ci_check_dags.sh bootstrap/10_restore.sh
       - name: Validate Prometheus configuration and alert rules
         run: >
           docker run --rm -v "$PWD/devops/prometheus:/etc/prometheus:ro" --entrypoint promtool
           prom/prometheus@sha256:332c2f43e7e389d74d3893b55bb02fbbd684208e681eeb604641d5d769c0fe2a
           check config /etc/prometheus/prometheus.yml
+      - name: Validate Kubernetes monitoring rules
+        run: >
+          docker run --rm -v "$PWD/deploy/k8s/monitoring:/rules:ro" --entrypoint promtool
+          prom/prometheus@sha256:332c2f43e7e389d74d3893b55bb02fbbd684208e681eeb604641d5d769c0fe2a
+          check rules /rules/k8s-alerts.yml
 
   dependencies:
     name: Dependency audit (report only)
@@ -162,6 +169,7 @@ jobs:
           rm -rf "$out/deploy"
           mkdir -p "$out/deploy"
           cp -r deploy/k8s "$out/deploy/k8s"
+          bash deploy/prepare-manifests.sh "$out/deploy/k8s"
           sed -i "s/newTag: REPLACED_BY_CI/newTag: $GITHUB_SHA/" "$out/deploy/k8s/kustomization.yaml"
           grep -q "newTag: $GITHUB_SHA" "$out/deploy/k8s/kustomization.yaml"
           kubectl kustomize "$out/deploy/k8s" > /dev/null

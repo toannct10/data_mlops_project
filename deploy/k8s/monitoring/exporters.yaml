@@ -1,0 +1,144 @@
+# Host metrics. Inside kind the node is a container, but CPU, memory and the backing
+# disk it reports are those of the EC2 instance.
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: node-exporter
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  selector: {matchLabels: {app: node-exporter}}
+  template:
+    metadata: {labels: {app: node-exporter}}
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      hostPID: true
+      tolerations: [{operator: Exists}]
+      containers:
+      - name: node-exporter
+        image: quay.io/prometheus/node-exporter@sha256:011e2d12c5bff759b90804bda642664775d7b4b127bf5148539bb82d3f590bb7
+        args: [--path.procfs=/host/proc, --path.sysfs=/host/sys, --path.rootfs=/host/root]
+        ports: [{containerPort: 9100}]
+        readinessProbe:
+          httpGet: {path: /, port: 9100}
+        resources:
+          requests: {cpu: 20m, memory: 32Mi}
+          limits: {memory: 128Mi}
+        securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true}
+        volumeMounts:
+        - {name: proc, mountPath: /host/proc, readOnly: true}
+        - {name: sys, mountPath: /host/sys, readOnly: true}
+        - {name: root, mountPath: /host/root, readOnly: true, mountPropagation: HostToContainer}
+      volumes:
+      - {name: proc, hostPath: {path: /proc}}
+      - {name: sys, hostPath: {path: /sys}}
+      - {name: root, hostPath: {path: /}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: node-exporter
+spec:
+  selector: {app: node-exporter}
+  ports: [{port: 9100, targetPort: 9100}]
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kube-state-metrics
+---
+# Object status only; Secrets and ConfigMaps are deliberately not readable.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: foody-kube-state-metrics
+rules:
+- apiGroups: [""]
+  resources: [nodes, pods, services, persistentvolumeclaims, persistentvolumes, namespaces]
+  verbs: [list, watch]
+- apiGroups: [apps]
+  resources: [deployments, daemonsets, statefulsets, replicasets]
+  verbs: [list, watch]
+- apiGroups: [batch]
+  resources: [jobs, cronjobs]
+  verbs: [list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: foody-kube-state-metrics
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: foody-kube-state-metrics}
+subjects:
+- {kind: ServiceAccount, name: kube-state-metrics, namespace: foody}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kube-state-metrics
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: kube-state-metrics}}
+  template:
+    metadata: {labels: {app: kube-state-metrics}}
+    spec:
+      serviceAccountName: kube-state-metrics
+      enableServiceLinks: false
+      containers:
+      - name: kube-state-metrics
+        image: registry.k8s.io/kube-state-metrics/kube-state-metrics@sha256:42cfe3723a5f058171c627537fb57a3ea0f26e4380fa18555a95cb1a1b4cfc5b
+        args:
+        - --resources=nodes,pods,services,persistentvolumeclaims,persistentvolumes,namespaces,deployments,daemonsets,statefulsets,replicasets,jobs,cronjobs
+        ports: [{containerPort: 8080}]
+        readinessProbe:
+          httpGet: {path: /livez, port: 8080}
+        livenessProbe:
+          httpGet: {path: /livez, port: 8080}
+          periodSeconds: 30
+        resources:
+          requests: {cpu: 20m, memory: 64Mi}
+          limits: {memory: 256Mi}
+        securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kube-state-metrics
+spec:
+  selector: {app: kube-state-metrics}
+  ports: [{port: 8080, targetPort: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: blackbox-exporter
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: blackbox-exporter}}
+  template:
+    metadata: {labels: {app: blackbox-exporter}}
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      containers:
+      - name: blackbox-exporter
+        image: quay.io/prometheus/blackbox-exporter@sha256:ea1c7aa3ef3f307cd03e85f34abb604478ccb90b567fc690da0cd9776da76b13
+        ports: [{containerPort: 9115}]
+        readinessProbe:
+          httpGet: {path: /-/healthy, port: 9115}
+        resources:
+          requests: {cpu: 10m, memory: 32Mi}
+          limits: {memory: 128Mi}
+        securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: blackbox-exporter
+spec:
+  selector: {app: blackbox-exporter}
+  ports: [{port: 9115, targetPort: 9115}]
