@@ -134,3 +134,47 @@ def test_negative_reviews_without_usable_aspects_are_still_reported(monkeypatch)
         None, "Review tiêu cực chủ yếu nói về điều gì?", ids=["2642"],
         start="2026-06-01", end="2026-06-30", name="Quán")
     assert "3 đánh giá tiêu cực" in answer and "đơn bị hủy" in answer and len(evidence) == 1
+
+
+@pytest.mark.parametrize(
+    ("question", "operation"),
+    [
+        ("tháng có review tích cực nhiều nhất có doanh thu là bao nhiêu", "positive_month_revenue"),
+        ("tháng có review tiêu cực nhiều nhất có doanh thu là bao nhiêu", "worst_month_revenue"),
+        ("Tháng nào ít đánh giá tiêu cực nhất, doanh thu bao nhiêu?", "worst_month_revenue_fewest"),
+        ("Tháng nào được khen nhiều nhất và doanh thu ra sao?", "positive_month_revenue"),
+        ("Nhà hàng nào có nhiều review tích cực nhất đạt doanh thu bao nhiêu?", "revenue_positive_ranking"),
+        ("Quán có bao nhiêu review tích cực và doanh thu bao nhiêu?", "revenue_positive"),
+        ("doanh thu tháng 6/2026 và số review tích cực của quán", "revenue_positive"),
+    ],
+)
+def test_combined_questions_keep_the_asked_sentiment_and_grouping(question, operation):
+    assert kind(question, "cross") == operation
+
+
+def test_positive_month_answer_counts_positive_reviews():
+    from datetime import date as day
+
+    from src.sales.compound import present, run
+
+    class Cursor:
+        def __init__(self, rows):
+            self.rows = rows
+            self.description = [type("C", (), {"name": name})() for name in rows[0]]
+
+        def fetchall(self):
+            return [tuple(row.values()) for row in self.rows]
+
+    class Connection:
+        def execute(self, sql, params):
+            base = {"restaurant_id": "1", "restaurant_name": "Quán"}
+            if "ai_cross.orders" in sql:
+                return Cursor([{**base, "period": day(2025, m, 1), "total_orders": 2, "delivered_orders": 1,
+                                "cancelled_orders": 0, "delivered_revenue": m * 1000} for m in (1, 2)])
+            return Cursor([{**base, "period": day(2025, m, 1), "review_count": 20, "eligible_reviews": 20,
+                            "negative_reviews": 10 - m, "positive_reviews": m * 5} for m in (1, 2)])
+
+    result = run(Connection(), "positive_month_revenue", ids=["1"])
+    text = present(result, "2025")
+    assert text.startswith("Xác định tháng 2/2025 với 10 đánh giá tích cực")
+    assert "2.000 đồng" in text and "tiêu cực" not in text

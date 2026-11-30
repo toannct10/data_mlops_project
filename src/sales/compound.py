@@ -34,6 +34,7 @@ def kind(question, module):
             return "cancel_exclusion"
     else:
         negative = bool(re.search(r"tieu cuc|review xau|danh gia xau", q))
+        positive = not negative and bool(re.search(r"tich cuc|review tot|danh gia tot|\bkhen\b", q))
         if "so sanh" in q and "doanh thu" in q and "rating" in q:
             return "restaurant_comparison"
         if "doanh thu cao" in q and negative and "top" in q:
@@ -44,14 +45,24 @@ def kind(question, module):
             and re.search(r"chat luong|mon an|do an|dich vu|phuc vu|thai do", q)
         ):
             return "causal_food"
-        if "thang" in q and negative and "doanh thu" in q and re.search(r"nhieu.+nhat|xau nhat", q):
-            return "worst_month_restaurant" if "nha hang nao" in q else "worst_month_revenue"
+        if "thang" in q and (negative or positive) and "doanh thu" in q:
+            # "it nhat" alone means "at least"; "it ... nhat" asks for the fewest.
+            fewest = bool(re.search(r"\bit\b(?! nhat).*\bnhat\b", q))
+            extreme = r"nhieu.+nhat|xau nhat" if negative else r"nhieu.+nhat|tot nhat"
+            if fewest or re.search(extreme, q):
+                name = "worst_month" if negative else "positive_month"
+                name += "_restaurant" if "nha hang nao" in q else "_revenue"
+                return name + ("_fewest" if fewest else "")
         if "doanh thu cao nhat" in q and negative and "ty le" in q:
             return "sales_leader_sentiment"
         if "doanh thu" in q and "giam" in q and negative and "tang" in q and "thang truoc" in q:
             return "inverse_months"
         if "doanh thu tang" in q and "ty le" in q and negative and "tang" in q:
             return "growth_sentiment"
+        by_month = re.search(r"thang nao|theo thang|moi thang|cac thang|nhung thang", q)
+        if positive and "doanh thu" in q and not by_month and not re.search(r"\btang\b|\bgiam\b", q):
+            ranking = re.search(r"nha hang nao|quan nao|\btop\b|cac nha hang", q)
+            return "revenue_positive_ranking" if ranking else "revenue_positive"
         if "rating" in q and "cao" in q and re.search(r"dich vu|phuc vu", q):
             return "rating_service"
         if "chat luong" in q and re.search(r"thai do|phuc vu|dich vu", q) and "nhieu hon" in q:
@@ -71,8 +82,14 @@ SHOWN = {
     "extrema_spread": ("delivered_revenue",),
     "growth_ranking": ("first_revenue", "second_revenue", "revenue_change"),
     "growth_sentiment": ("first_revenue", "second_revenue", "first_negative_rate", "second_negative_rate"),
-    "worst_month_revenue": ("negative_reviews", "delivered_revenue"),
-    "worst_month_restaurant": ("negative_reviews", "delivered_revenue"),
+    "revenue_positive": ("delivered_revenue", "positive_reviews"),
+    "revenue_positive_ranking": ("delivered_revenue", "positive_reviews"),
+    **{
+        f"{kind_}_{scope}{suffix}": (counted, "delivered_revenue")
+        for kind_, counted in (("worst_month", "negative_reviews"), ("positive_month", "positive_reviews"))
+        for scope in ("revenue", "restaurant")
+        for suffix in ("", "_fewest")
+    },
     "sales_leader_sentiment": ("delivered_revenue", "negative_reviews", "eligible_reviews", "negative_rate"),
     "inverse_months": ("delivered_revenue", "previous_revenue", "negative_reviews", "previous_negative_reviews"),
     "rating_service": ("rating_10", "service_complaints"),
@@ -111,6 +128,7 @@ def run(conn, operation, *, ids, start=None, end=None, limit=5):
         else:
             columns = """COUNT(*) AS review_count,COUNT(*) FILTER(WHERE is_valid_sentiment) AS eligible_reviews,
               COUNT(*) FILTER(WHERE is_valid_sentiment AND overall_sentiment='NEGATIVE') AS negative_reviews,
+              COUNT(*) FILTER(WHERE is_valid_sentiment AND overall_sentiment='POSITIVE') AS positive_reviews,
               SUM(CASE WHEN source='live_web' THEN rating*2 ELSE rating END) AS rating_sum,COUNT(rating) AS rating_count"""
         sql = (
             f"SELECT restaurant_id,MAX(restaurant_name) AS restaurant_name,DATE_TRUNC('month',{field})::date AS period,{columns} FROM ai_cross.{domain}"
@@ -155,10 +173,9 @@ def run(conn, operation, *, ids, start=None, end=None, limit=5):
     sales = [] if operation in {"aspect_comparison", "rating_service"} else get("orders")
     reviews = (
         get("reviews")
-        if operation
+        if operation.startswith(("worst_month", "positive_month", "revenue_positive"))
+        or operation
         in {
-            "worst_month_restaurant",
-            "worst_month_revenue",
             "sales_leader_sentiment",
             "inverse_months",
             "growth_sentiment",
@@ -291,10 +308,28 @@ def run(conn, operation, *, ids, start=None, end=None, limit=5):
         )
         extra = {"comparison_periods": [str(p)[:7] for p in periods]}
         explanation = "Chỉ so sánh nhà hàng có dữ liệu ở cả hai tháng; tăng trưởng doanh thu được xếp theo chênh lệch tuyệt đối. Không chia cho doanh thu gốc bằng 0."
-    elif operation.startswith("worst_month"):
+    elif operation.startswith("revenue_positive"):
+        feedback = {r["restaurant_id"]: r for r in summarize(reviews, "restaurant_id")}
+        combined = [
+            {**r, "positive_reviews": feedback[r["restaurant_id"]]["positive_reviews"]}
+            for r in summarize(sales, "restaurant_id")
+            if r["restaurant_id"] in feedback
+        ]
+        data = top(combined, "delivered_revenue", limit if operation.endswith("ranking") else 20)
+        explanation = (
+            "Doanh thu từ đơn giao thành công và số đánh giá tích cực (nhãn do mô hình PhoBERT suy luận)"
+            + ("; xếp theo doanh thu giảm dần." if len(data) > 1 else ".")
+        )
+    elif operation.startswith(("worst_month", "positive_month")):
+        field, label = (
+            ("negative_reviews", "tiêu cực") if operation.startswith("worst") else ("positive_reviews", "tích cực")
+        )
         monthly = summarize(reviews, "period")
-        most = max(r["negative_reviews"] for r in monthly)
-        tied = sorted((r for r in monthly if r["negative_reviews"] == most), key=lambda r: r["period"])
+        if not monthly:
+            return None
+        fewest = operation.endswith("_fewest")
+        most = (min if fewest else max)(r[field] for r in monthly)
+        tied = sorted((r for r in monthly if r[field] == most), key=lambda r: r["period"])
         data = []
         for worst in tied:
             period = worst["period"]
@@ -303,7 +338,7 @@ def run(conn, operation, *, ids, start=None, end=None, limit=5):
                 continue
             rows = (
                 top(summarize(selected, "restaurant_id"), "delivered_revenue", 1)
-                if operation == "worst_month_restaurant"
+                if "_restaurant" in operation
                 else [{**worst, **summarize(selected)[0]}]
             )
             for row in rows:
@@ -311,7 +346,11 @@ def run(conn, operation, *, ids, start=None, end=None, limit=5):
             data += rows
         months = ", ".join(f"{r['period'].month}/{r['period'].year}" for r in tied)
         prefix = f"Có {len(tied)} tháng cùng đứng đầu: " if len(tied) > 1 else "Xác định tháng "
-        explanation = f"{prefix}{months} với {most} đánh giá tiêu cực, rồi mới đối chiếu doanh thu đúng tháng đó."
+        explanation = (
+            f"{prefix}{months} với {most} đánh giá {label}"
+            + (" (ít nhất)" if fewest else "")
+            + ", rồi mới đối chiếu doanh thu đúng tháng đó."
+        )
     elif operation == "sales_leader_sentiment":
         leader = top(summarize(sales, "restaurant_id"), "delivered_revenue", 1)[0]
         feedback = {r["restaurant_id"]: r for r in summarize(reviews, "restaurant_id")}

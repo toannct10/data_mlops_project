@@ -360,6 +360,17 @@ def dispatch(
 ):
     from src.sales import cross_chat
     from src.sales.order_questions import answer as answer_order_question
+    from src.sales.scope_guard import REFUSAL, in_scope
+
+    if not in_scope(question, cross_chat.catalog(conn), state):
+        # Answer at once: no query, retrieval or model time for an unrelated question.
+        return {
+            "status": "out_of_scope",
+            "answer": REFUSAL,
+            "answer_mode": "OUT_OF_SCOPE",
+            "analysis": {"plan": {}, "supporting_metrics": [], "review_evidence": []},
+            "conversation_state": state or {},
+        }
 
     verified_order = answer_order_question(conn, question, selected_id=selected_id, start=start, end=end, state=state)
     if verified_order is not None:
@@ -399,8 +410,8 @@ def dispatch(
     operation = kind(question, "cross")
     if operation and not force_validation_failure:
         ids = plan.restaurant_ids
-        if operation in {
-            "worst_month_restaurant",
+        if "_month_restaurant" in operation or operation in {
+            "revenue_positive_ranking",
             "sales_leader_sentiment",
             "rating_service",
             "growth_sentiment",
@@ -507,6 +518,16 @@ def dispatch(
             gateway_factory=gateway_factory,
             force_validation_failure=force_validation_failure,
         )
+    if plan.metric == "sales_negative_reviews" and re.search(
+        r"tich cuc|review tot|danh gia tot|thang nao|theo thang|moi thang|cac thang", q
+    ):
+        return {
+            "status": "unsupported_question",
+            "answer": "Chưa hỗ trợ cách hỏi này khi kết hợp doanh thu và đánh giá. Hãy hỏi rõ hơn, ví dụ: "
+            "“Tháng nào có nhiều đánh giá tích cực nhất và doanh thu bao nhiêu?”",
+            "analysis": {"plan": plan.as_dict(), "supporting_metrics": [], "review_evidence": []},
+            "answer_mode": "CLARIFICATION",
+        }
     result = analyze_hybrid(conn, question, plan, gateway_factory=gateway_factory)
     if plan.metric == "conditional_recommendation":
         result["answer"] += (
