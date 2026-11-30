@@ -19,6 +19,17 @@ NAMES = {
     "TextToSQLExecutionFailureSpike",
     "RAGInsufficientEvidenceSpike",
     "HighMemoryUsage",
+    # Infrastructure rules used on Kubernetes (deploy/k8s/monitoring/k8s-alerts.yml).
+    "TargetDown",
+    "ServiceHealthCheckFailed",
+    "HostHighCpu",
+    "HostMemoryLow",
+    "DiskMetricMissing",
+    "DiskSpaceWarning",
+    "DiskSpaceCritical",
+    "DeploymentUnavailable",
+    "ContainerRestarting",
+    "ContainerOOMKilled",
 }
 SEVERITIES = {"warning", "critical"}
 COMPONENTS = {
@@ -31,6 +42,9 @@ COMPONENTS = {
     "text_to_sql",
     "rag",
     "infrastructure",
+    "monitoring",
+    "application",
+    "kubernetes",
 }
 
 

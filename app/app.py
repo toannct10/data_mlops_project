@@ -549,37 +549,25 @@ def monitor_page():
         "Operational health, AI metrics, pipeline status and observability.",
         ("DevOps", "LLMOps"),
     )
-    from src.monitoring.cloud_pipeline import cloud_snapshot
-    from src.monitoring.operations import outbox_snapshot
+    from src.ui.system_monitor import live_panel
 
-    cloud = cloud_snapshot()
-    st.subheader("Live cloud pipeline · Airflow → S3 → Snowflake → dbt")
-    st.caption("Operational database: PostgreSQL · Analytics warehouse: Snowflake")
-    st.write("Observed pipeline status: " + cloud["status"])
-    st.caption(
-        "Last successful cloud quality gate (UTC): "
-        + str(cloud["last_success_utc"] or "Not yet observed")
-    )
-    st.caption("Pending outbox events: " + str(outbox_snapshot()["pending"]))
-    st.dataframe(
-        pd.DataFrame(
-            [
-                {
-                    "stage": name,
-                    "status": value["status"],
-                    "observed_utc": value.get("observed_at_utc"),
-                    "error_category": value.get("error_category"),
-                }
-                for name, value in cloud["stages"].items()
-            ]
-        ),
-        hide_index=True,
-    )
+    live_panel()
+    st.divider()
+    history_section()
+
+
+def history_section():
+    """Totals from stored records and offline evaluations; not the current state."""
     from src.demo import demo_config
     from src.monitoring.operations import pipeline_snapshot
     from src.ui.model_evaluation_view import render_model_evaluation
     from src.ui.monitoring_view import prometheus_snapshot
 
+    st.header("History and evaluation")
+    st.caption(
+        "Totals from stored records, service counters and offline evaluations. They are not the "
+        "current system state, and they update only when the page is reloaded."
+    )
     active = demo_config()
     metrics = prometheus_snapshot()
     try:
@@ -601,51 +589,11 @@ def monitor_page():
     latency = (
         pd.to_numeric(rag.llm_latency_ms, errors="coerce") if total else pd.Series(dtype=float)
     )
-    target_up, target_total = metrics["targets_up"], metrics["targets_total"]
-    state = (
-        "NOT CONFIGURED"
-        if target_up is None or target_total is None
-        else "HEALTHY"
-        if target_total and target_up == target_total
-        else "DEGRADED"
-        if target_up and target_total
-        else "DOWN"
-    )
     platform = pipeline_snapshot()
-    error_count, api_count = metrics["api_errors"], metrics["api_requests"]
-    error_rate = f"{error_count / api_count:.1%}" if api_count and error_count is not None else "—"
-    badge_row(
-        [
-            (
-                f"Monitoring: {state}",
-                "good" if state == "HEALTHY" else "danger" if state == "DOWN" else "warn",
-            ),
-            (f"Targets: {target_up}/{target_total}", "muted")
-            if target_up is not None and target_total is not None
-            else ("Prometheus: UNAVAILABLE", "warn"),
-        ]
-    )
-    cards = st.columns([1.25, 1, 1, 1])
-    with cards[0]:
-        kpi_card(
-            "System Health",
-            state,
-            kind="healthy" if state == "HEALTHY" else "danger" if state == "DOWN" else "warning",
-            tall=True,
-            detail=f"{target_up}/{target_total} monitoring targets reporting"
-            if target_up is not None and target_total is not None
-            else "Monitoring targets unavailable",
-        )
-    with cards[1]:
-        kpi_card("Cloud Pipeline", cloud["status"], kind="status", tall=True)
-    with cards[2]:
-        kpi_card("RAG Requests", f"{total:,}", kind="primary", tall=True)
-    with cards[3]:
-        kpi_card(
-            "API Error Rate",
-            error_rate,
-            kind="danger" if error_rate not in {"—", "0.0%"} else "status",
-            tall=True,
+    if not events.empty:
+        st.caption(
+            f"Stored AI events from {str(events.timestamp.min())[:10]} "
+            f"to {str(events.timestamp.max())[:10]} (UTC)."
         )
     token_total = (
         (
@@ -655,16 +603,19 @@ def monitor_page():
         if total
         else 0
     )
-    supporting = st.columns(3)
+    supporting = st.columns(4)
     with supporting[0]:
-        kpi_card("Sales Queries", f"{len(sales):,}")
+        kpi_card("RAG Requests (all recorded)", f"{total:,}")
     with supporting[1]:
-        kpi_card(
-            "Average AI Latency", f"{latency.mean() / 1000:.1f} s" if latency.notna().any() else "—"
-        )
+        kpi_card("Sales Queries (all recorded)", f"{len(sales):,}")
     with supporting[2]:
-        kpi_card("Token Usage", f"{token_total:,.0f}")
-    st.subheader("Live Ordering")
+        kpi_card(
+            "Average AI Latency (all recorded)",
+            f"{latency.mean() / 1000:.1f} s" if latency.notna().any() else "—",
+        )
+    with supporting[3]:
+        kpi_card("Token Usage (all recorded)", f"{token_total:,.0f}")
+    st.subheader("Live ordering totals")
     try:
         from src.warehouse.loader import connection
 
@@ -750,35 +701,10 @@ def monitor_page():
             st.caption(
                 f"Average Sales SQL latency: {pd.to_numeric(sales.latency_ms, errors='coerce').mean():.0f} ms"
             )
-    st.subheader("System Health")
-    h1, h2, h3 = st.columns(3)
-    h1.metric(
-        "API Error Rate",
-        f"{error_count / api_count:.1%}" if api_count and error_count is not None else "—",
-    )
-    h2.metric(
-        "API Latency",
-        f"{metrics['api_latency_seconds'] * 1000:.0f} ms"
-        if metrics["api_latency_seconds"] is not None
-        else "—",
-    )
-    h3.metric(
-        "Services Reporting",
-        f"{target_up:.0f}/{target_total:.0f}"
-        if target_up is not None and target_total is not None
-        else "—",
-    )
     from src.monitoring.alerts import fetch_alerts, record_alerts
     from src.monitoring.cost import resource_summary
-    from src.monitoring.operations import health_summary, resource_snapshot
 
-    health = health_summary()
-    st.dataframe(
-        pd.DataFrame([{"service": name, "status": value} for name, value in health.items()]),
-        hide_index=True,
-        width="stretch",
-    )
-    st.subheader("DevOps + LLMOps")
+    st.subheader("Offline batch run and service counters")
     p1, p2, p3, p4 = st.columns(4)
     p1.metric("Last Local Batch Run", platform["status"])
     p2.metric("Quality Gate", platform["quality_gate"])
@@ -787,7 +713,7 @@ def monitor_page():
         f"{platform['processed_rows']:,}" if platform["processed_rows"] is not None else "—",
     )
     p4.metric(
-        "LLM Calls",
+        "LLM Calls since restart",
         f"{metrics['model_gateway_requests']:,.0f}"
         if metrics["model_gateway_requests"] is not None
         else "—",
@@ -806,7 +732,7 @@ def monitor_page():
     )
     t1, t2, t3 = st.columns(3)
     t1.metric(
-        "Text-to-SQL Requests",
+        "Text-to-SQL Requests since restart",
         f"{metrics['text_sql_requests']:,.0f}" if metrics["text_sql_requests"] is not None else "—",
     )
     t2.metric(
@@ -821,7 +747,7 @@ def monitor_page():
         if metrics["text_sql_execution_failures"] is not None
         else "—",
     )
-    st.subheader("Cost & Alerts")
+    st.subheader("Local cost estimate and alert history")
     try:
         cost = resource_summary()
     except sqlite3.Error:
@@ -835,7 +761,6 @@ def monitor_page():
             },
             "cloud": {"status": "NOT_CONFIGURED"},
         }
-    resources = resource_snapshot()
     c1, c2, c3, c4 = st.columns(4)
     c1.metric("Generation Calls", f"{cost['total']['request_count']:,}")
     c2.metric("Generation Tokens", f"{cost['total']['total_tokens']:,}")
@@ -848,23 +773,8 @@ def monitor_page():
             else "NOT CONFIGURED"
         ),
     )
-    st.caption(
-        f"Visible CPU: {resources['cpu_percent']:.0f}% · memory: "
-        f"{resources['host_memory_ratio']:.0%} · GPU: "
-        f"{resources['gpu_percent']:.0f}%"
-        if resources["gpu_percent"] is not None
-        else f"Visible CPU: {resources['cpu_percent']:.0f}% · memory: "
-        f"{resources['host_memory_ratio']:.0%} · GPU: unavailable"
-    )
     st.caption("AWS/Snowflake actual cost: " + cost["cloud"]["status"])
-    active_alerts = fetch_alerts()
-    history = record_alerts(active_alerts)
-    if active_alerts is None:
-        empty_state("Prometheus alerts are unavailable")
-    elif active_alerts:
-        st.dataframe(pd.DataFrame(active_alerts), hide_index=True, width="stretch")
-    else:
-        st.success("No active configured alerts")
+    history = record_alerts(fetch_alerts())
     with st.expander("Recent alert transitions"):
         st.dataframe(pd.DataFrame(history), hide_index=True, width="stretch")
     with st.expander("Technical details"):

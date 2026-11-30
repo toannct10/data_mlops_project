@@ -24,7 +24,12 @@ def record_stage(stage, status, *, run_id=None, details=None, error_category=Non
     # Sales and Review tasks share a stage; keep a failure visible for the whole run.
     if run_id and prior.get("run_id") == run_id and prior.get("status") == "FAILED":
         status, error_category = "FAILED", prior.get("error_category")
+    result = details or {}
+    moved = status == "SUCCESS" and result.get("status") != "IDLE" and bool(
+        result.get("published") or result.get("s3_events") or result.get("status") == "SUCCESS"
+    )
     value = {
+        "last_activity_utc": now if moved else prior.get("last_activity_utc"),
         "stage": stage,
         "status": status,
         "run_id": run_id,
