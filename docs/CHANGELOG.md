@@ -1,5 +1,10 @@
 # Nhật ký thay đổi
 
+## 30/11/2026 — Giai đoạn 6, phần 3 (kiểm thử thật và sửa mart)
+
+- File sửa: bốn model mart dbt, `src/ordering/sales_automation.py`, `deploy/host/enable-sync.sh`, `tests/test_sync_pipeline.py`; thêm 4 test dbt trong `dbt_foody/foody_analytics/tests/`.
+- Kết quả: 50 test đạt; dbt 23/23; đối soát PostgreSQL và Snowflake khớp; độ trễ trung bình khoảng 100 giây đến khi mart cập nhật (xem `SYNC.md`).
+
 ## 30/11/2026 — Giai đoạn 6, phần 2 (Airflow trên Kubernetes)
 
 - Đã chạy SQL thiết lập `FOODY_PORTABLE`; kiểm tra bằng khóa: đủ bảng, quyền đúng, không đọc được database `FOODY` cũ.

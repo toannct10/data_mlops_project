@@ -6,7 +6,7 @@ Ordering Web ─> API ─> PostgreSQL (trigger ghi outbox)
 Intelligence đọc PostgreSQL; Snowflake chỉ phục vụ SQL của Cross Analysis khi được bật.
 ```
 
-**Trạng thái:** code đã sửa và kiểm thử không cần cloud. Chưa kết nối Snowflake, chưa triển khai Airflow trên Kubernetes, chưa đo độ trễ.
+**Trạng thái (30/11/2026):** đang chạy trên EC2, đã đối soát PostgreSQL với Snowflake. Airflow chạy trong Kubernetes, ghi sự kiện vào S3 bằng IAM Role và đăng nhập Snowflake bằng khóa.
 
 ## Các task trong DAG `foody_cloud_incremental`
 
@@ -56,6 +56,52 @@ SQL gốc: `sql/snowflake/portable_setup.sql`. Chỉ tạo đối tượng tên 
 
 Preflight vẫn chặn database `FOODY` và bucket gốc. Dùng tài khoản Snowflake đang có của dự án cần đặt rõ `PORTABLE_ALLOW_SHARED_ACCOUNT=true`.
 
-## Còn lại
+## Bật đồng bộ trên EC2
 
-Tạo secret trên EC2, triển khai Airflow trên Kubernetes, cấp quyền S3 cho prefix sự kiện, chạy dbt lần đầu, đối soát PostgreSQL với Snowflake và đo độ trễ thực tế. Dữ liệu lịch sử trong PostgreSQL **không** được nạp lên database mới; chỉ đơn mới từ web được đồng bộ.
+```powershell
+.\deploywsoody-cloud.ps1 deploy -Bucket <tên bucket>
+.\deploywsoody-cloud.ps1 sync -Bucket <tên bucket> -SnowflakeAccount <tổ chức-tài khoản>
+```
+
+Lệnh `sync` cấp quyền S3 chỉ cho prefix `foody-portable/events/`, chép khóa lên máy, tạo Secret, dựng bảng dbt lần đầu (`--full-refresh`), chạy preflight và bật DAG. Chỉ Pod Airflow truy cập được metadata của EC2 (hop limit 3 kèm NetworkPolicy; đã kiểm tra các Pod web và API bị chặn).
+
+## Độ trễ đo được (30/11/2026, lịch chạy 2 phút)
+
+Tính từ lúc đơn đạt trạng thái cuối. Đo bằng cách hỏi mỗi 10 giây nên sai số khoảng 10 giây; mẫu nhỏ gồm 6 đơn trong 3 lượt.
+
+| Lượt | Trạng thái | Vào Snowflake RAW | dbt xong, đánh dấu `SYNCED` |
+|---|---|---|---|
+| 1 | DELIVERED | 41s | 72s |
+| 1 | CANCELLED | 94s | 124s |
+| 2 | DELIVERED | 93s | 124s |
+| 2 | CANCELLED | 31s | 52s |
+| 3 | DELIVERED | 124s | 145s |
+| 3 | CANCELLED | 52s | 83s |
+| **Trung bình** | | **khoảng 73s** | **khoảng 100s** |
+| **Khoảng** | | 31–124s | 52–145s |
+
+- Đánh giá của đơn đã giao: đồng bộ trong tối đa 93 giây.
+- Một đơn đo từ lúc tạo (gồm khoảng 45 giây tự giao hàng): đồng bộ đủ 4 sự kiện sau 120 giây.
+- Độ trễ này áp dụng khi pipeline không có lỗi. Trang Intelligence đọc PostgreSQL nên thấy đơn ngay, không phụ thuộc độ trễ trên.
+
+## Đối soát
+
+| Kiểm tra | Kết quả |
+|---|---|
+| Đơn PostgreSQL so với `RAW.ORDERS` (trạng thái, số tiền) | 10/10 giống hệt |
+| Trùng `ORDER_ID`, trùng sự kiện trong audit | 0 |
+| `STG_ORDERS`; đánh giá RAW/STAGING | 10; 2/2 |
+| Bốn bảng mart sau khi sửa lỗi nhân bản (11 đơn, 6 giao, 1.014.000 đ) | khớp cả bốn |
+
+## Lỗi phát hiện khi chạy thật (đã sửa)
+
+1. Image Airflow thiếu `prometheus_client`: không đẩy được sự kiện lên S3.
+2. Sự kiện đơn hàng không có tên nhà hàng; mart gộp theo khóa chứa cột `NULL` nên nhân bản dòng (bảng tháng đếm 46 thay vì 10). Mart nay gộp theo mã nhà hàng, tên được bổ sung từ PostgreSQL, thêm 4 test dbt chống trùng.
+
+## Giới hạn
+
+- Lượt chạy bị lỗi vẫn thử lại các bước phía sau, kéo dài khoảng 13 phút và làm các lượt sau phải chờ.
+- Dữ liệu lịch sử không được nạp lên `FOODY_PORTABLE`; chỉ đơn mới từ web.
+- Cross Analysis vẫn đọc PostgreSQL (chưa bật backend Snowflake).
+- Trang System Monitor chưa hiển thị trạng thái đồng bộ cloud trên EC2 (giai đoạn 8).
+- Đơn hủy đã kiểm tra khi hủy lúc đơn đang chờ.
