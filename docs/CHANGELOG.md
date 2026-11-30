@@ -1,5 +1,14 @@
 # Nhật ký thay đổi
 
+## 30/11/2026 — Giai đoạn 3 (model và dữ liệu trên S3)
+
+- File mới: `src/portable/artifacts.py`, `config/portable/artifacts.json` (93 file, 3,2 GB), `tests/test_artifacts.py`, `devops/aws/artifacts-read-policy.json`, `docs/ARTIFACTS.md`.
+- File sửa: `docker-compose.portable.yml` (service `artifacts`, mount `app/assets`), `START_FOODY.ps1` (kiểm tra và tải trước khi khởi động), `portable_common.ps1` (thông báo lỗi), `.env.example`, `README.md`.
+- AWS: tạo một bucket private ở `ap-southeast-1` (chặn public, SSE-S3, versioning, chỉ TLS, hủy upload dở sau 3 ngày); upload 93 file.
+- Kiểm tra: 38 test đạt; tải vào volume trống 93/93 (192 giây trên máy phát triển); chạy lại khi không có mạng dùng lại 93/93 (11 giây); file hỏng được tải lại; mất mạng hoặc thiếu credentials thì dừng với mã lỗi; `START_FOODY.ps1` và `CHECK_FOODY.ps1` đạt.
+- Sự cố khi upload: lần đầu dừng ở file lớn và công cụ che mất lỗi gốc; đã sửa xử lý lỗi, thêm thử lại, chạy tiếp thành công.
+- Chưa kiểm tra: tải bằng IAM Role trên EC2.
+
 ## 30/11/2026 — Rút gọn CI
 
 - Bỏ bước dọn ổ đĩa runner.

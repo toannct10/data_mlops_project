@@ -80,6 +80,29 @@ services:
     - -m
     - src.portable.control
     - init-data
+  artifacts:
+    # Verifies models and data, downloading from S3 only what is missing or invalid.
+    image: foody-portable-final-app:20261128
+    build: *id001
+    restart: 'no'
+    profiles:
+    - artifacts
+    environment:
+      FOODY_ARTIFACT_BUCKET: ${FOODY_ARTIFACT_BUCKET:-}
+      FOODY_ARTIFACT_PREFIX: ${FOODY_ARTIFACT_PREFIX:-}
+      FOODY_ARTIFACT_REGION: ${FOODY_ARTIFACT_REGION:-ap-southeast-1}
+    volumes:
+    - ./models:/artifacts/models
+    - ./data:/artifacts/data
+    - ./bootstrap:/artifacts/bootstrap
+    - ./app/assets:/artifacts/app/assets
+    command:
+    - python
+    - -m
+    - src.portable.artifacts
+    - download
+    - --root
+    - /artifacts
   rag-backend:
     image: foody-portable-final-app:20261128
     build: *id001
@@ -136,6 +159,7 @@ services:
     - portable_outputs:/app/outputs
     - ./reports:/app/reports:ro
     - ./bootstrap:/app/bootstrap:ro
+    - ./app/assets:/app/app/assets:ro
     init: true
     command:
     - uvicorn

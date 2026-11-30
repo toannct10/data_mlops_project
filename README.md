@@ -22,7 +22,7 @@ Model, dữ liệu, database dump và ảnh sản phẩm **không có trên GitH
 | `bootstrap/foody.dump` | Database khởi tạo |
 | `app/assets/` | Ảnh món và ảnh bìa |
 
-Vì vậy chỉ clone repository thì **chưa chạy được hệ thống**. Việc tải các thành phần này từ AWS S3 đang được xây dựng (giai đoạn 3 trong kế hoạch).
+Các thành phần này nằm trong một bucket S3 **private** và được tải tự động khi khởi động nếu đã cấu hình quyền truy cập ([docs/ARTIFACTS.md](docs/ARTIFACTS.md)). Không có quyền vào bucket thì chỉ clone repository sẽ **chưa chạy được hệ thống**.
 
 ## Chạy local khi đã có đủ model và dữ liệu
 
@@ -49,6 +49,7 @@ python -m pytest
 
 - [Audit và kế hoạch nâng cấp](docs/PROJECT_AUDIT.md)
 - [CI và image](docs/CI.md)
+- [Model và dữ liệu trên S3](docs/ARTIFACTS.md)
 - [Nhật ký thay đổi](docs/CHANGELOG.md)
 - [Bộ 50 câu hỏi kiểm thử AI](ALL_50_AI_QUESTIONS.md) và [các câu từng trả lời sai](AI_FAILED_QUESTIONS.md) (kết quả của lần chạy trước, chưa được kiểm chứng lại)
 

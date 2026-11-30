@@ -1,0 +1,563 @@
+{
+ "version": "20261128",
+ "files": [
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/aztea/cover.jpg",
+   "bytes": 34144,
+   "sha256": "307a817f9db716e727c32772210a501067849a0f98e0add8c34862abfea08b7d"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/aztea/matcha-latte.jpg",
+   "bytes": 78757,
+   "sha256": "5474a93d93421b0f513f71d7671b58f290ad6e014baeb15c229c0681a1aa5942"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/aztea/milo-dam-truyen-thong.jpg",
+   "bytes": 85040,
+   "sha256": "f5a4044b3903d1081d6a759aaf96ece078611070781e8ded982fc7980ffaab19"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/aztea/olong-lai-vai-trai-nhan.jpg",
+   "bytes": 61937,
+   "sha256": "6181281cd62141ec8434e1f68d225d2b519aa53550718eccbffee02741d2101c"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/aztea/olong-sua-lai.jpg",
+   "bytes": 102730,
+   "sha256": "fad203ae8e8ed3be2c00444e6682ebe02d9b74de29973d055744b563107ab7e7"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/aztea/tra-dao.jpg",
+   "bytes": 72316,
+   "sha256": "3c313184bb4bc2a8d9a0c9760f6cf6f468be11598dbfcdabe5fc7c8e58b1fe07"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/aztea/tra-mang-cau.jpg",
+   "bytes": 66391,
+   "sha256": "cb5bca8c66f4885bdc1487f24b3755c2961d8c61e9482bf1337bf1e5b5cae54c"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/aztea/tra-sua-7-loai-topping.jpg",
+   "bytes": 70365,
+   "sha256": "0542fdb21bd30405f7e64b751902ad71fc5ce8cb728e82bff53d9254294f4753"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/aztea/tra-sua-chocolate.jpg",
+   "bytes": 68956,
+   "sha256": "c040bc5958da1c7ade326f78bdf96a32b0d67ec08a4eac0de9c95e9538f22f12"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/aztea/tra-sua-dao.jpg",
+   "bytes": 94211,
+   "sha256": "929723c1c4cf69fa76999363df8ae5accaa96df8eb5e91983c15ef7352f82e95"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/aztea/tra-sua-kem-trung-nuong.jpg",
+   "bytes": 77221,
+   "sha256": "b478cc93db25a214e7a4edf5f2e8b33e3a6488612a1665eca7efa4b69ded3681"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/aztea/tra-sua-thach-pho-mai.jpg",
+   "bytes": 41351,
+   "sha256": "b9c46a4750b81632c602000f5107ae93e9cb60c48ca62d3549dfbe43d0703a8e"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/aztea/tra-sua-thai-do.jpg",
+   "bytes": 72871,
+   "sha256": "ccad91edda753e39a29ac4711db98aa631069d488408d8da197de6dba5e4e84b"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/aztea/tra-sua-thai-xanh.jpg",
+   "bytes": 73371,
+   "sha256": "f526e5a27abd18c82b11c5fcdeac946be15077df6a5f1de2cf0bc8857ab5b531"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/aztea/tra-sua-truyen-thong.jpg",
+   "bytes": 45495,
+   "sha256": "b662ae0d006dbf3a79f632d92a1a1cb7cf473175e9356bd2ce3dd39806d3f7b6"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/aztea/tra-tu-quy.jpg",
+   "bytes": 78278,
+   "sha256": "c470dab24da93d8c8cf58026b7859ea2973a387093e371c9d332ceb24bb1dfed"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/chickenplus/canh-ga-gion-king.jpg",
+   "bytes": 1600455,
+   "sha256": "cef73f4c3b1174e5306f7be1724b6b6b60b05ffb4b851c412f455f83f8768374"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/chickenplus/canh-ga-xot-hoang-kim.jpg",
+   "bytes": 217672,
+   "sha256": "533ba27ee6f607d7ab87c72c32e534eb15232a60b8476bd81b1337c0f4985b79"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/chickenplus/cover.jpg",
+   "bytes": 187421,
+   "sha256": "cf67d79471c6ef2a633e65e677ed68490eea27c18a39f0ffb8eb4aeb834a71ba"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/chickenplus/dui-ga-gion-king.jpg",
+   "bytes": 1618531,
+   "sha256": "acf1d30ad0b23ffa5b31629b146543d24b471525c5b1022cc1b0f4705fd4d4f6"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/chickenplus/dui-ga-om-pho-mai-xot-hoang-kim.jpg",
+   "bytes": 216307,
+   "sha256": "c32c8bd0366e56e7da99f5b25ecf877d47489ed3b1400def921c9034ec13c02d"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/chickenplus/dui-ga-xot-hoang-kim.jpg",
+   "bytes": 217128,
+   "sha256": "a268fb20fec3cade9a22013d08c021dbe98860b54d4e75a629c91bdb51bdf497"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/chickenplus/ga-khong-xuong-gion-king.jpg",
+   "bytes": 1648763,
+   "sha256": "e01d33ae82293a26c23c956c791bed69bd46def808804404c9280511b4cbef76"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/chickenplus/ga-nguyen-con-rac-bot-pho-mai.jpg",
+   "bytes": 1901805,
+   "sha256": "075c4613784856c992a40f259428e49ccf0ed5c97f89611b95063066ebd69cd8"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/chickenplus/ga-nguyen-con-truyen-thong.jpg",
+   "bytes": 1727077,
+   "sha256": "d427bc257c68ff66a284916ce7046cabafedb5ca3d02640effd13e1914c801d2"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/chickenplus/ga-nguyen-con-xot-hoang-kim.jpg",
+   "bytes": 1742884,
+   "sha256": "da0dac186e4686d2dc3f2ad1add8a6b3c0d11f0d4b69aab9714aeaaee7b48ec5"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/chickenplus/ga-nguyen-con-xot-kem-hanh.jpg",
+   "bytes": 1689988,
+   "sha256": "892461d1252a878b71feb77598f3d0188b754b5ed044feb297074ff55224ce71"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/chickenplus/ga-nguyen-con-xot-ngot.jpg",
+   "bytes": 1857852,
+   "sha256": "13e72e063c59e55db1cac059b85c48fb91f2332863c7a5b788aa2b21558121ef"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/chickenplus/ga-nguyen-con-xot-ngu-vi.jpg",
+   "bytes": 1870555,
+   "sha256": "6e25e4acd3e0eba44901566a97b7e7d7f23ed159919e9339c2ee3570aa9d274d"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/chickenplus/ga-nguyen-con-xot-toi-stamina.jpg",
+   "bytes": 1920843,
+   "sha256": "b2a40379af886ebc3ec7bfbce0d9af4888d02602100ec135ff9e762f717ec29c"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/chickenplus/ga-nua-con-xot-hoang-kim.jpg",
+   "bytes": 177305,
+   "sha256": "1430f42be7cc141a6ac004a64fb286b0ba9f35ab7bfee6f101fa1255e9521619"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/starbucks/bac-xiu.jpg",
+   "bytes": 15566,
+   "sha256": "658f673c851d6fd68b2286f1ffbfcbdcbd145e4ac3cf48654a817e303637f544"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/starbucks/ca-phe-dua.jpg",
+   "bytes": 250323,
+   "sha256": "87afabfff8024f79dacec0b3a42783b7c32c1ea329eca1a4a063e14ba7dcadbc"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/starbucks/ca-phe-sua-da.jpg",
+   "bytes": 242785,
+   "sha256": "be7b261dde0afab6c3ae5b570862f83e27c4ff97390cfb2d29bd2c00f1799c6e"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/starbucks/caffe-latte.jpg",
+   "bytes": 11620,
+   "sha256": "44f402075f59109a153da2073b889e770013af5fb77a80cde4298ae1580b7687"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/starbucks/caramel-frappuccino.jpg",
+   "bytes": 29118,
+   "sha256": "f232c2542d0e9ab104c0cb00bea4920b396d06c00436f405672ef82aa7817de1"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/starbucks/caramel-macchiato.jpg",
+   "bytes": 20745,
+   "sha256": "7fbc56597e08de867061ab4b664870d7a8b0f3f71ca1fd1a9eccb2b4c7fd9b18"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/starbucks/chai-tea-latte.jpg",
+   "bytes": 20938,
+   "sha256": "abaaedc41e0aaf84b549f5debfd909b47e46300a865acd5186b60c86e96d2bc0"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/starbucks/coffee-frappuccino.jpg",
+   "bytes": 25308,
+   "sha256": "9a6cadd05a63922907a0be2fdb2fb8b131594370745657923cc4c000b2f98caa"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/starbucks/cold-brew.jpg",
+   "bytes": 21181,
+   "sha256": "a2f5d974beebee955e21f572f45d7c1158e0a9842c3da08825ca26fd0efca085"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/starbucks/cover.jpg",
+   "bytes": 36327,
+   "sha256": "8edf1d0aa5f4aac889067ac71234e1f5edd93d3aa86ee1615c0b41f7e471de9d"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/starbucks/java-chip-frappuccino.jpg",
+   "bytes": 27104,
+   "sha256": "a14da9edba82b71190221403b017d43c534bb37dc6bac268d8a06042fac827e7"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/starbucks/mango-dragonfruit-with-lemonade.jpg",
+   "bytes": 22281,
+   "sha256": "fbf2a414adcc7e9e51642cdd3bba066ae072647ad847482095475d1299aeb313"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/starbucks/mocha-frappuccino.jpg",
+   "bytes": 24921,
+   "sha256": "085c31637e721bba82c97996541dd686504019ed10cec73e90a02deda3f38feb"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/starbucks/strawberry-acai-with-lemonade.jpg",
+   "bytes": 23535,
+   "sha256": "598c631614bff0f088f0c81aee256ad367a8ab639030373bdccaa78f7390735d"
+  },
+  {
+   "group": "assets",
+   "path": "app/assets/ordering/starbucks/vanilla-sweet-cream-cold-brew.jpg",
+   "bytes": 21850,
+   "sha256": "d626f54bdf4bf65e5a40c18df69181b90bc437d7e60c008c2e450bacfa3b611e"
+  },
+  {
+   "group": "database",
+   "path": "bootstrap/foody.dump",
+   "bytes": 23683514,
+   "sha256": "92cd8cc2d795e6facee10af8aa17173bb2728acf452af27b72f768a34e704250"
+  },
+  {
+   "group": "data",
+   "path": "data/foody/enriched/reviews.parquet",
+   "bytes": 29861951,
+   "sha256": "8bcdfd83f1e0dc5cb287d4446510006f1f7c85dc6c61a65f892cf62210af5ba1"
+  },
+  {
+   "group": "data",
+   "path": "data/foody/lexical_index_review_2025_2026/index_manifest.json",
+   "bytes": 387,
+   "sha256": "d519828eb85f7e099a4b11f6a508a5cd534e746a89217da482b4bd8e55cf60ce"
+  },
+  {
+   "group": "data",
+   "path": "data/foody/lexical_index_review_2025_2026/reviews.sqlite",
+   "bytes": 35868672,
+   "sha256": "ebccafc320acb2e5e33365bafa5c69fdb64d9d38f17e8f29661d0605fef51b51"
+  },
+  {
+   "group": "data",
+   "path": "data/foody/mart/alerts.parquet",
+   "bytes": 7975,
+   "sha256": "ed781c46aa0b18649e0682bb4471bdbb2e5d822e1816f7197476b526186ce159"
+  },
+  {
+   "group": "data",
+   "path": "data/foody/mart/restaurant_aspect_summary.parquet",
+   "bytes": 161730,
+   "sha256": "a64c5537b4d12cb4f3015ad9d391fdbbf0b8a58709414f1e34f18991307a0742"
+  },
+  {
+   "group": "data",
+   "path": "data/foody/mart/restaurant_daily_metrics.parquet",
+   "bytes": 344428,
+   "sha256": "e7859c0f7cd82afb6e99aadb9b7faed89174d8451ad0a178b95457f4bfec7dd0"
+  },
+  {
+   "group": "data",
+   "path": "data/foody/mart/restaurant_issue_summary.parquet",
+   "bytes": 56836,
+   "sha256": "4cb0b784715634d21b6a08da8e7adb03c04de0b281decc9b6cd4a73c073656ff"
+  },
+  {
+   "group": "data",
+   "path": "data/foody/mart/restaurant_monthly_metrics.parquet",
+   "bytes": 288410,
+   "sha256": "2d80b3ef35bd8de5e748bfcbc5b6af0017a3fa3c034f8e0e9fce86e852d5b486"
+  },
+  {
+   "group": "data",
+   "path": "data/foody/mart/restaurant_summary.parquet",
+   "bytes": 295656,
+   "sha256": "ae3bc0989e9577f5ba772795f0f54f33cdec0d18d33e322b64b750732f074f00"
+  },
+  {
+   "group": "data",
+   "path": "data/foody/processed/reviews_2025_2026.parquet",
+   "bytes": 4541518,
+   "sha256": "1efe830c31bdbd8459977d4793857b8753e893c164c701bc0741e4676817b374"
+  },
+  {
+   "group": "data",
+   "path": "data/foody/processed/reviews_2025_2026_enriched.parquet",
+   "bytes": 6086408,
+   "sha256": "32765189b85b8b2f4acf07051def2f756febe106f7bae40224845bbe592eea8a"
+  },
+  {
+   "group": "data",
+   "path": "data/foody/processed/reviews_2025_2026_manifest.json",
+   "bytes": 1284,
+   "sha256": "ae98274c5652b7489cfe05a7954525922030b3560d0ba18f099caab38ac954ed"
+  },
+  {
+   "group": "data",
+   "path": "data/foody/rag/reviews_2025_2026.jsonl",
+   "bytes": 15920941,
+   "sha256": "63376aa9677e7fd904739ac784815debe27058f4f67eb2ceb91e186b72ae8353"
+  },
+  {
+   "group": "data",
+   "path": "data/foody/source/data_2025_2026.csv",
+   "bytes": 7514502,
+   "sha256": "9282ceaeeadf73d37927ed3033957b08f5d2fd5bb5a13a7688b63147c2358fe5"
+  },
+  {
+   "group": "data",
+   "path": "data/foody/source/order_cleaning.csv",
+   "bytes": 36095547,
+   "sha256": "6ba29ff7641b75a623a1e5e8a83b65d3578ba2eda01c443bf9eb8e3f451435cf"
+  },
+  {
+   "group": "data",
+   "path": "data/foody/vector_store_review_2025_2026/93a242fb-8d16-42f3-be9d-b47154dc0df2/data_level0.bin",
+   "bytes": 34257440,
+   "sha256": "1bdc6c0f808f19e851f08ace39bbada77c271c711a7ef68a0a70a041564601f4"
+  },
+  {
+   "group": "data",
+   "path": "data/foody/vector_store_review_2025_2026/93a242fb-8d16-42f3-be9d-b47154dc0df2/header.bin",
+   "bytes": 100,
+   "sha256": "ad8ccff6274d767cd35b8e159212483e559f5e02c8bff614fd6c569ea357e0f2"
+  },
+  {
+   "group": "data",
+   "path": "data/foody/vector_store_review_2025_2026/93a242fb-8d16-42f3-be9d-b47154dc0df2/index_metadata.pickle",
+   "bytes": 3218868,
+   "sha256": "aa7d2af8d09bb8c38da757a61a3444c64b78f88320d3c7128ffdb8e47bb9e2ee"
+  },
+  {
+   "group": "data",
+   "path": "data/foody/vector_store_review_2025_2026/93a242fb-8d16-42f3-be9d-b47154dc0df2/length.bin",
+   "bytes": 81760,
+   "sha256": "ca0ac4dce3a237d852b0775e0db936e8e508bc4da1a7d073b267c5829a8b2101"
+  },
+  {
+   "group": "data",
+   "path": "data/foody/vector_store_review_2025_2026/93a242fb-8d16-42f3-be9d-b47154dc0df2/link_lists.bin",
+   "bytes": 174716,
+   "sha256": "063958cc6e3c48b4b17abaeb61bda187e3eaad51a8c5a4fcad32f0329ca0fc86"
+  },
+  {
+   "group": "data",
+   "path": "data/foody/vector_store_review_2025_2026/chroma.sqlite3",
+   "bytes": 77037568,
+   "sha256": "b2de26948ef6310097bced33eef2103878106701535c7a860dbae44acd0986ca"
+  },
+  {
+   "group": "data",
+   "path": "data/foody/vector_store_review_2025_2026/index_manifest.json",
+   "bytes": 923,
+   "sha256": "eadcdb3f0797c2d25e4d9ba04b359f817746cb80347575ba161a6a9fc6fcb1e3"
+  },
+  {
+   "group": "baseline",
+   "path": "models/aspect_tfidf.joblib",
+   "bytes": 700427,
+   "sha256": "6177f927d2747dcbdde9c7dfa10b94f4a9e5fb128ce9cbbc06d852dd992ac715"
+  },
+  {
+   "group": "embeddings",
+   "path": "models/embeddings/models--Qdrant--paraphrase-multilingual-MiniLM-L12-v2-onnx-Q/files_metadata.json",
+   "bytes": 798,
+   "sha256": "56a320fc6dd6e3d53bec8eff2b3eace26f5075b4722b001612ed29507241f534"
+  },
+  {
+   "group": "embeddings",
+   "path": "models/embeddings/models--Qdrant--paraphrase-multilingual-MiniLM-L12-v2-onnx-Q/refs/main",
+   "bytes": 40,
+   "sha256": "f5719ccbb70b50cf31f07542d53c3f498e8ee4f420527130b74c666f8dd80860"
+  },
+  {
+   "group": "embeddings",
+   "path": "models/embeddings/models--Qdrant--paraphrase-multilingual-MiniLM-L12-v2-onnx-Q/snapshots/faf4aa4225822f3bc6376869cb1164e8e3feedd0/config.json",
+   "bytes": 673,
+   "sha256": "c8ec081fdad2df991bf5abbf18418fec7a5cdaa421f60ffb060a30040b8c376f"
+  },
+  {
+   "group": "embeddings",
+   "path": "models/embeddings/models--Qdrant--paraphrase-multilingual-MiniLM-L12-v2-onnx-Q/snapshots/faf4aa4225822f3bc6376869cb1164e8e3feedd0/model_optimized.onnx",
+   "bytes": 235052644,
+   "sha256": "634d0f66c29dc934c8fa72b8a4fe91dd4d420a22f1d82a241058d4316e659a99"
+  },
+  {
+   "group": "embeddings",
+   "path": "models/embeddings/models--Qdrant--paraphrase-multilingual-MiniLM-L12-v2-onnx-Q/snapshots/faf4aa4225822f3bc6376869cb1164e8e3feedd0/special_tokens_map.json",
+   "bytes": 964,
+   "sha256": "8c785abebea9ae3257b61681b4e6fd8365ceafde980c21970d001e834cf10835"
+  },
+  {
+   "group": "embeddings",
+   "path": "models/embeddings/models--Qdrant--paraphrase-multilingual-MiniLM-L12-v2-onnx-Q/snapshots/faf4aa4225822f3bc6376869cb1164e8e3feedd0/tokenizer.json",
+   "bytes": 17083009,
+   "sha256": "fa685fc160bbdbab64058d4fc91b60e62d207e8dc60b9af5c002c5ab946ded00"
+  },
+  {
+   "group": "embeddings",
+   "path": "models/embeddings/models--Qdrant--paraphrase-multilingual-MiniLM-L12-v2-onnx-Q/snapshots/faf4aa4225822f3bc6376869cb1164e8e3feedd0/tokenizer_config.json",
+   "bytes": 1416,
+   "sha256": "0666eebf692422757e1dddf3c9fb1ded73ba3dc726c5828671fc89e45bf3609f"
+  },
+  {
+   "group": "phobert",
+   "path": "models/phobert_absa/absa.pt",
+   "bytes": 540216658,
+   "sha256": "c4df8093f202deb83589b6884504f6cb9567ed6d6e62bd60a10845d46e2fef48"
+  },
+  {
+   "group": "phobert",
+   "path": "models/phobert_absa/absa_config.json",
+   "bytes": 495,
+   "sha256": "8ede97deb043104bbf78703a76af2a4bbab9c3498fd2821b46b942c334526c7d"
+  },
+  {
+   "group": "phobert",
+   "path": "models/phobert_absa/absa_test_metrics.json",
+   "bytes": 199,
+   "sha256": "311ca5872737d7837bccc333a9201b61a2c4bb54fa8ecc60fcf2d0115eab1b05"
+  },
+  {
+   "group": "phobert",
+   "path": "models/phobert_absa/backbone_config/config.json",
+   "bytes": 672,
+   "sha256": "9dc73f3a457990dedd8ea4e98af76494feef6f7ecf821d7283873057238ef7cf"
+  },
+  {
+   "group": "phobert",
+   "path": "models/phobert_absa/history.csv",
+   "bytes": 1007,
+   "sha256": "391ba8e63dc74b90adaee79e047db5c78d0beea00a7adccaed2bc32cd05674f8"
+  },
+  {
+   "group": "phobert",
+   "path": "models/phobert_absa/relevance.joblib",
+   "bytes": 6590404,
+   "sha256": "924dff55776c160ecb6f13f155ea731cbe28069a5731aa93cfcc6648545f3a77"
+  },
+  {
+   "group": "phobert",
+   "path": "models/phobert_absa/relevance_config.json",
+   "bytes": 192,
+   "sha256": "9bcb5e32e28b5d42455209bfa485121482180b8b182f6cfb0950d7b602a0ce4c"
+  },
+  {
+   "group": "phobert",
+   "path": "models/phobert_absa/relevance_proxy_metrics.json",
+   "bytes": 1180,
+   "sha256": "a229221b4535b87426edfd885f6b5c5a5729d962b330d24d0d85bf26e35d39f3"
+  },
+  {
+   "group": "phobert",
+   "path": "models/phobert_absa/tokenizer/added_tokens.json",
+   "bytes": 22,
+   "sha256": "956163bbe8b0625fcc779207447308285eab218ffe0551d3e0deeae5538da326"
+  },
+  {
+   "group": "phobert",
+   "path": "models/phobert_absa/tokenizer/bpe.codes",
+   "bytes": 1135173,
+   "sha256": "9dfe53fb8abbddd3387da99641c36e00bee757a3679aad9cf0a7cdc4b30f6ef8"
+  },
+  {
+   "group": "phobert",
+   "path": "models/phobert_absa/tokenizer/special_tokens_map.json",
+   "bytes": 167,
+   "sha256": "d05497f1da52c5e09554c0cd874037a083e1dc1b9cfd48034d1c717f1afc07a7"
+  },
+  {
+   "group": "phobert",
+   "path": "models/phobert_absa/tokenizer/tokenizer_config.json",
+   "bytes": 1203,
+   "sha256": "1ab8f3d8190e83c58f68a33888cb62e8e535e99c33383f4c4e0e8531abb08051"
+  },
+  {
+   "group": "phobert",
+   "path": "models/phobert_absa/tokenizer/vocab.txt",
+   "bytes": 895321,
+   "sha256": "dffd7543c401fb6567253ae7c3313004532c33d062525250049c616544bad777"
+  },
+  {
+   "group": "qwen",
+   "path": "models/qwen_v3/provenance.json",
+   "bytes": 878,
+   "sha256": "714f8801dfbf954fda73b0e869c4a5d4adeeaf96ba53be203b5ca2fca6589b05"
+  },
+  {
+   "group": "qwen",
+   "path": "models/qwen_v3/qwen2.5-3b-instruct-q4_k_m.gguf",
+   "bytes": 2104932768,
+   "sha256": "626b4a6678b86442240e33df819e00132d3ba7dddfe1cdc4fbb18e0a9615c62d"
+  },
+  {
+   "group": "baseline",
+   "path": "models/tfidf_logreg.joblib",
+   "bytes": 342442,
+   "sha256": "212f4c36ca6f5e54f34401048689545606b20033828db95b02db7636107f85b6"
+  }
+ ]
+}

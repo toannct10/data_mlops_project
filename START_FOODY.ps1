@@ -24,6 +24,22 @@ try {
     } elseif($cfg['PORTABLE_MODE'] -ne 'local' -or $cfg['PORTABLE_CLOUD_WRITES'] -ne 'false') {
         throw 'Use Local settings or explicitly select -CloudSync; refusing implicit cloud execution.'
     }
+    $appImageReady=$false
+    if($cfg['FOODY_ARTIFACT_BUCKET']) {
+        # The downloader runs inside the app image, so build it before checking models.
+        $probePreference=$ErrorActionPreference; $ErrorActionPreference='SilentlyContinue'
+        $null=& docker image inspect foody-portable-final-app:20261128 2>$null; $probeExit=$LASTEXITCODE
+        $ErrorActionPreference=$probePreference
+        if($probeExit -ne 0 -or $Build) {Invoke-PortableCompose -DockerArgs @('build','rag-backend')}
+        $appImageReady=$true
+        $sync=@('run','--rm','--no-deps','-T')
+        # Optional workstation credentials, mounted read-only into this one-off container only.
+        # Leave empty on EC2 so the instance IAM role is used.
+        if($cfg['FOODY_ARTIFACT_AWS_DIR']) {
+            $sync+=@('-v',($cfg['FOODY_ARTIFACT_AWS_DIR']+':/aws:ro'),'-e','AWS_SHARED_CREDENTIALS_FILE=/aws/credentials','-e','AWS_CONFIG_FILE=/aws/config')
+        }
+        Invoke-PortableCompose -DockerArgs ($sync+@('artifacts'))
+    }
     Assert-PortableModels
     Assert-PortablePorts
     $dbName=$cfg['COMPOSE_PROJECT_NAME']+'_postgres'
@@ -34,7 +50,7 @@ try {
     $probePreference=$ErrorActionPreference; $ErrorActionPreference='SilentlyContinue'
     $null=& docker image inspect foody-portable-final-app:20261128 2>$null; $probeExit=$LASTEXITCODE
     $ErrorActionPreference=$probePreference
-    if($probeExit -ne 0 -or $Build) {Invoke-PortableCompose -DockerArgs @('build','rag-backend')}
+    if(-not $appImageReady -and ($probeExit -ne 0 -or $Build)) {Invoke-PortableCompose -DockerArgs @('build','rag-backend')}
     if($CloudSync) {
         Invoke-PortableCompose -DockerArgs @('build','airflow')
         Invoke-PortableCompose -DockerArgs @('run','--rm','--no-deps','-T','airflow','python','-m','src.portable.control','cloud-preflight')

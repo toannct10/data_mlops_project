@@ -69,7 +69,7 @@ function Assert-PortableModels {
         if(-not (Test-Path -LiteralPath $path)){$problems+=('Missing: '+$file.path);continue}
         if((Get-Item -LiteralPath $path).Length -ne $file.bytes -or (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant() -ne $file.sha256){$problems+=('Wrong version: '+$file.path)}
     }
-    if($problems.Count){throw (($problems -join "`n")+"`nAll required AI models are bundled in this authorized INTERNAL release. Re-extract the current checksum-verified ZIP if a file is missing or corrupt, then run .\06_INSTALL_MODELS.ps1 to verify. No separate private model pack, replacement version or automatic model download is required.")}
+    if($problems.Count){throw (($problems -join "`n")+"`nSet FOODY_ARTIFACT_BUCKET in .env.portable so START_FOODY.ps1 can download the pinned files from S3 (see docs/ARTIFACTS.md), or copy them from the verified release ZIP. Replacement versions are not accepted.")}
 }
 function Assert-PortablePorts {
     $cfg=Read-PortableConfig
