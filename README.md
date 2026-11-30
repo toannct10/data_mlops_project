@@ -40,7 +40,8 @@ Set-ExecutionPolicy -Scope Process Bypass
 Test chạy được mà không cần model hay dữ liệu:
 
 ```bash
-pip install -r requirements-portable-app.lock -r requirements-test.txt
+# Linux, Python 3.12. torch bản CPU nằm ở kho gói riêng của PyTorch.
+pip install --extra-index-url https://download.pytorch.org/whl/cpu \n  -r requirements-portable-app.lock -r requirements-test.txt
 python -m pytest
 ```
 

@@ -1,6 +1,9 @@
 # CI — GitHub Actions
 
-Định nghĩa tại `.github/workflows/ci.yml`. Chạy khi push hoặc mở pull request vào `main`, hoặc chạy tay.
+Hai workflow, chạy khi push hoặc mở pull request vào `main`, hoặc chạy tay:
+
+- `.github/workflows/ci.yml`: lint, kiểm tra thư viện, build/test/push image. **Không chạy khi chỉ sửa file `.md` hoặc thư mục `docs/`**; commit đó không có image riêng, hãy dùng image của commit code gần nhất.
+- `.github/workflows/secret-scan.yml`: quét secret, chạy cho **mọi** thay đổi, kể cả tài liệu.
 
 | Job | Nội dung | Chặn pipeline? |
 |---|---|---|
@@ -9,7 +12,7 @@
 | Dependency audit | `pip-audit` trên 3 lockfile | Chỉ khi công cụ lỗi; lỗ hổng được **báo cáo** |
 | Image app / airflow | Build, test, Trivy, push GHCR | Build và test: có. Lỗ hổng: chỉ **báo cáo** |
 
-Job image chạy sau khi lint và secret scan đạt.
+Job image chạy sau khi lint đạt. Secret scan chạy song song ở workflow riêng nên không chặn việc push image; kiểm tra cả hai trước khi triển khai.
 
 - Image app: `pip check`, pytest, import module API.
 - Image Airflow: `pip check` hai môi trường, import toàn bộ DAG.

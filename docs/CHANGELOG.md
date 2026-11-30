@@ -1,5 +1,11 @@
 # Nhật ký thay đổi
 
+## 30/11/2026 — Rút gọn CI
+
+- Bỏ bước dọn ổ đĩa runner.
+- `ci.yml` bỏ qua thay đổi chỉ gồm tài liệu; secret scan tách sang `secret-scan.yml` để vẫn quét mọi thay đổi.
+- Sửa lệnh chạy test trong `README.md` (thêm kho gói PyTorch CPU).
+
 ## 30/11/2026 — Giai đoạn 2 (CI)
 
 - File mới: `.github/workflows/ci.yml`, `ruff.toml`, `scripts/ci_check_dags.sh`, `docs/CI.md`.
