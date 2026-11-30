@@ -45,7 +45,7 @@ jobs:
       - name: Check shell scripts
         run: >
           docker run --rm -v "$PWD:/src:ro" -w /src koalaman/shellcheck:v0.11.0
-          deploy/host/bootstrap.sh deploy/prepare-manifests.sh scripts/ci_check_dags.sh bootstrap/10_restore.sh
+          deploy/host/bootstrap.sh deploy/host/enable-sync.sh deploy/prepare-manifests.sh deploy/snowflake/prepare-setup.sh scripts/ci_check_dags.sh bootstrap/10_restore.sh
       - name: Validate Prometheus configuration and alert rules
         run: >
           docker run --rm -v "$PWD/devops/prometheus:/etc/prometheus:ro" --entrypoint promtool

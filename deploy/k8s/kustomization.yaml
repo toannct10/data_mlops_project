@@ -12,8 +12,13 @@ resources:
 - web.yaml
 - qwen.yaml
 - edge.yaml
+- airflow.yaml
+- network.yaml
 - monitoring
 images:
 - name: foody-app
   newName: ghcr.io/toannct10/data_mlops_project-app
+  newTag: REPLACED_BY_CI
+- name: foody-airflow
+  newName: ghcr.io/toannct10/data_mlops_project-airflow
   newTag: REPLACED_BY_CI

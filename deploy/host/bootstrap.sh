@@ -52,7 +52,7 @@ if [ -d "$REPO/.git" ]; then
 else
   git clone -q "$REPO_URL" "$REPO"
 fi
-tag=$(git -C "$REPO" show origin/deploy:deploy/k8s/kustomization.yaml | awk '/newTag:/ {print $2}')
+tag=$(git -C "$REPO" show origin/deploy:deploy/k8s/kustomization.yaml | awk '/newTag:/ && !seen {print $2; seen=1}')
 [[ "$tag" =~ ^[0-9a-f]{40}$ ]] || { echo "No tested image tag on the deploy branch yet"; exit 1; }
 echo "image tag $tag"
 

@@ -10,10 +10,12 @@ Manage the Foody EC2 demo from Windows.
   .\deploy\aws\foody-cloud.ps1 credentials  # prints web password and invitation code
   .\deploy\aws\foody-cloud.ps1 argocd       # Argo CD UI through an SSH tunnel
   .\deploy\aws\foody-cloud.ps1 monitoring   # Grafana and Prometheus through an SSH tunnel
+  .\deploy\aws\foody-cloud.ps1 sync -Bucket <name> -SnowflakeAccount <org-account>   # enable Snowflake sync
   .\deploy\aws\foody-cloud.ps1 ssh
 #>
-param([Parameter(Mandatory)][ValidateSet('create','deploy','start','stop','status','credentials','argocd','monitoring','ssh')][string]$Action,
-      [string]$Bucket)
+param([Parameter(Mandatory)][ValidateSet('create','deploy','start','stop','status','credentials','argocd','monitoring','sync','ssh')][string]$Action,
+      [string]$Bucket,
+      [string]$SnowflakeAccount)
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $Region = 'ap-southeast-1'
@@ -88,6 +90,26 @@ function Show-Urls {
         Write-Host "Ordering:     https://order.$dashed.sslip.io"
         Write-Host "Intelligence: https://bi.$dashed.sslip.io"
     }
+}
+
+function Enable-Sync {
+    if (-not $Bucket -or -not $SnowflakeAccount) { throw 'sync needs -Bucket and -SnowflakeAccount' }
+    if ($SnowflakeAccount -notmatch '^[A-Za-z0-9_-]+$' -or $Bucket -notmatch '^[a-z0-9.-]+$') { throw 'Unexpected characters in bucket or account' }
+    $localKey = Join-Path $HOME '.snowflake\foody_portable.p8'
+    if (-not (Test-Path -LiteralPath $localKey)) { throw "Snowflake key not found: $localKey (run deploy/snowflake/prepare-setup.sh)" }
+    $instance = Get-Instance; Update-SshRule; Wait-Ssh
+    $policy = New-TemporaryFile
+    try {
+        $template = Join-Path $PSScriptRoot '../../devops/aws/sync-events-policy.json'
+        [IO.File]::WriteAllText($policy, (Get-Content -LiteralPath $template -Raw).Replace('REPLACE_BUCKET', $Bucket))
+        $null = Invoke-Aws iam put-role-policy --role-name $Name --policy-name sync-events --policy-document "file://$($policy.FullName)"
+    } finally { Remove-Item -LiteralPath $policy.FullName }
+    # Three network hops: host, kind node, pod. NetworkPolicy limits this to Airflow.
+    $null = Invoke-Aws ec2 modify-instance-metadata-options --instance-id $instance.InstanceId --http-put-response-hop-limit 3 --http-tokens required
+    $address = (Find-Address).PublicIp
+    & scp -q -i $KeyPath -o "UserKnownHostsFile=$KnownHosts" $localKey "ubuntu@${address}:/tmp/foody-snowflake.p8"
+    if ($LASTEXITCODE -ne 0) { throw 'Could not copy the key to the instance' }
+    Invoke-Remote "sudo FOODY_S3_BUCKET=$Bucket SNOWFLAKE_ACCOUNT=$SnowflakeAccount bash /opt/foody/repo/deploy/host/enable-sync.sh /tmp/foody-snowflake.p8"
 }
 
 function New-Infrastructure {
@@ -219,6 +241,7 @@ try {
             $sshArgs = Get-SshArgs
             & ssh -t -L 3300:127.0.0.1:3300 -L 9390:127.0.0.1:9390 @sshArgs "sudo bash -c 'export KUBECONFIG=/root/.kube/config; kubectl -n foody port-forward svc/prometheus 9390:9090 & kubectl -n foody port-forward svc/grafana 3300:3000; kill %1'"
         }
+        'sync' { Enable-Sync }
         'ssh' { $null = Get-Instance; Update-SshRule; $sshArgs = Get-SshArgs; & ssh @sshArgs }
     }
 } catch { [Console]::Error.WriteLine($_.Exception.Message); exit 1 }
