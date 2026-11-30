@@ -1,5 +1,13 @@
 # Nhật ký thay đổi
 
+## 30/11/2026 — Giai đoạn 6, phần 2 (Airflow trên Kubernetes)
+
+- Đã chạy SQL thiết lập `FOODY_PORTABLE`; kiểm tra bằng khóa: đủ bảng, quyền đúng, không đọc được database `FOODY` cũ.
+- File mới: `deploy/k8s/airflow.yaml`, `deploy/k8s/network.yaml`, `deploy/host/enable-sync.sh`, `devops/aws/sync-events-policy.json`.
+- Bật đồng bộ trên EC2: dbt lần đầu 19/19 đạt, preflight đạt.
+- Lỗi phát hiện khi chạy thật: image Airflow thiếu `prometheus_client` nên không đẩy được sự kiện lên S3. Đã thêm thư viện; CI nay import cả các module mà task dùng.
+- SQL thiết lập chạy toàn bộ bằng `ACCOUNTADMIN` để chạy lại được sau lần chạy dở.
+
 ## 30/11/2026 — Giai đoạn 6, phần 1 (sửa pipeline, chưa kết nối cloud)
 
 - File mới: `src/snowflake_auth.py`, `sql/snowflake/portable_setup.sql`, `deploy/snowflake/prepare-setup.sh`, `tests/test_sync_pipeline.py`, `docs/SYNC.md`.
