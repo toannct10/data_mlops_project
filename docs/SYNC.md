@@ -59,8 +59,8 @@ Preflight vẫn chặn database `FOODY` và bucket gốc. Dùng tài khoản Sno
 ## Bật đồng bộ trên EC2
 
 ```powershell
-.\deploywsoody-cloud.ps1 deploy -Bucket <tên bucket>
-.\deploywsoody-cloud.ps1 sync -Bucket <tên bucket> -SnowflakeAccount <tổ chức-tài khoản>
+.\deploy\aws\foody-cloud.ps1 deploy -Bucket <tên bucket>
+.\deploy\aws\foody-cloud.ps1 sync -Bucket <tên bucket> -SnowflakeAccount <tổ chức-tài khoản>
 ```
 
 Lệnh `sync` cấp quyền S3 chỉ cho prefix `foody-portable/events/`, chép khóa lên máy, tạo Secret, dựng bảng dbt lần đầu (`--full-refresh`), chạy preflight và bật DAG. Chỉ Pod Airflow truy cập được metadata của EC2 (hop limit 3 kèm NetworkPolicy; đã kiểm tra các Pod web và API bị chặn).
