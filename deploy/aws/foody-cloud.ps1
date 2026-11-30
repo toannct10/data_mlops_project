@@ -7,7 +7,7 @@ Manage the Foody EC2 demo from Windows.
   .\deploy\aws\foody-cloud.ps1 start        # before testing or a demo
   .\deploy\aws\foody-cloud.ps1 stop         # afterwards: stops the instance charge
   .\deploy\aws\foody-cloud.ps1 status
-  .\deploy\aws\foody-cloud.ps1 credentials  # prints web password and invitation code
+  .\deploy\aws\foody-cloud.ps1 credentials  # prints web password and operator token
   .\deploy\aws\foody-cloud.ps1 argocd       # Argo CD UI through an SSH tunnel
   .\deploy\aws\foody-cloud.ps1 monitoring   # Grafana and Prometheus through an SSH tunnel
   .\deploy\aws\foody-cloud.ps1 sync -Bucket <name> -SnowflakeAccount <org-account>   # enable Snowflake sync
@@ -221,7 +221,7 @@ try {
         'credentials' {
             $null = Get-Instance; Update-SshRule
             Show-Urls
-            Invoke-Remote "sudo grep -E '^(WEB_USER|WEB_PASSWORD|ORDERING_CODE|OPERATOR_TOKEN)=' /opt/foody/secrets.env"
+            Invoke-Remote "sudo grep -E '^(WEB_USER|WEB_PASSWORD|OPERATOR_TOKEN)=' /opt/foody/secrets.env"
         }
         'argocd' {
             $null = Get-Instance; Update-SshRule

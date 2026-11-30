@@ -33,7 +33,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 -Initialize là đồng ý khởi tạo CHỈ volumes portable mới từ seed sanitized kèm theo
 và tạo hai operational feedback changes 011/012 trong database mới. Không chạy
 migrations/seed trên deployment gốc. Nếu volume đã có, không restore lại.
-Startup lần đầu sinh mật khẩu, invitation code, tracking key và operator token
+Startup lần đầu sinh mật khẩu, tracking key và operator token
 ngẫu nhiên riêng, lưu .env.portable, không in ra màn hình; setup kiểm tra hashes
 model và dừng rõ ràng nếu thiếu/hỏng, không thay model tự động.
 
@@ -43,7 +43,7 @@ model và dừng rõ ràng nếu thiếu/hỏng, không thay model tự động.
 .\STOP_FOODY.ps1                      # stop, không xóa volume
 ```
 
-Để xem mã mời/operator token CHỈ trên máy mình: mở `notepad .env.portable`.
+Để xem operator token CHỈ trên máy mình: mở `notepad .env.portable`.
 Không chụp/chia sẻ file đó. Order Control yêu cầu operator token ở backend;
 Ordering container không nhận operator token. Không mở port bằng router/tunnel
 mặc định; mọi port publish chỉ loopback. Không có tunnel hoặc credentials gốc.

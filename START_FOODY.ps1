@@ -8,17 +8,16 @@ try {
         foreach($line in Get-Content (Join-Path $PSScriptRoot '.env.example')) {
             if($line -match '^([A-Z][A-Z0-9_]*)=(.*)$') {$cfg[$matches[1]]=$matches[2]}
         }
-        foreach($key in @('PORTABLE_DB_PASSWORD','PORTABLE_AI_PASSWORD','PORTABLE_GRAFANA_PASSWORD','PORTABLE_AIRFLOW_PASSWORD','FOODY_ORDERING_OPERATOR_TOKEN','FOODY_PUBLIC_ORDERING_CODE','FOODY_PUBLIC_TRACKING_KEY')) {
+        foreach($key in @('PORTABLE_DB_PASSWORD','PORTABLE_AI_PASSWORD','PORTABLE_GRAFANA_PASSWORD','PORTABLE_AIRFLOW_PASSWORD','FOODY_ORDERING_OPERATOR_TOKEN','FOODY_PUBLIC_TRACKING_KEY')) {
             $cfg[$key]=New-PortableSecret
         }
         Save-PortableConfig $cfg
         Write-Host 'Private settings generated in .env.portable; no secret is printed. Keep this file private.'
     }
     $cfg=Read-PortableConfig
-    foreach($key in @('PORTABLE_DB_PASSWORD','PORTABLE_AI_PASSWORD','PORTABLE_GRAFANA_PASSWORD','PORTABLE_AIRFLOW_PASSWORD','FOODY_ORDERING_OPERATOR_TOKEN','FOODY_PUBLIC_ORDERING_CODE','FOODY_PUBLIC_TRACKING_KEY')) {
+    foreach($key in @('PORTABLE_DB_PASSWORD','PORTABLE_AI_PASSWORD','PORTABLE_GRAFANA_PASSWORD','PORTABLE_AIRFLOW_PASSWORD','FOODY_ORDERING_OPERATOR_TOKEN','FOODY_PUBLIC_TRACKING_KEY')) {
         if(-not $cfg.ContainsKey($key) -or $cfg[$key].Length -lt 16) {throw ('Missing/short private setting: '+$key)}
     }
-    if($cfg['FOODY_PUBLIC_ORDERING_CODE'] -eq $cfg['FOODY_ORDERING_OPERATOR_TOKEN']) {throw 'Invitation and operator tokens must be distinct.'}
     if($CloudSync) {
         if($cfg['PORTABLE_MODE'] -ne 'cloud' -or $cfg['PORTABLE_CLOUD_WRITES'] -ne 'true') {throw 'Cloud requires explicit private PORTABLE_MODE=cloud and PORTABLE_CLOUD_WRITES=true plus isolated resources. Read README first.'}
     } elseif($cfg['PORTABLE_MODE'] -ne 'local' -or $cfg['PORTABLE_CLOUD_WRITES'] -ne 'false') {

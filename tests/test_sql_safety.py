@@ -1,7 +1,7 @@
 import pytest
 
 from src.security.analytical_sql import parse_select
-from src.security.public_ordering import WindowLimit, require_invitation
+from src.security.public_ordering import WindowLimit, require_order_key
 
 
 def test_single_select_is_accepted():
@@ -29,10 +29,10 @@ def test_window_limit_blocks_after_quota():
     assert [limit.allow() for _ in range(3)] == [True, True, False]
 
 
-def test_invitation_fails_closed(monkeypatch):
+def test_public_order_needs_no_code_but_requires_an_idempotency_key():
     from fastapi import HTTPException
 
-    monkeypatch.delenv("FOODY_PUBLIC_ORDERING_CODE", raising=False)
+    require_order_key("a-unique-key")
     with pytest.raises(HTTPException) as error:
-        require_invitation("anything", "key")
-    assert error.value.status_code == 503
+        require_order_key(None)
+    assert error.value.status_code == 400

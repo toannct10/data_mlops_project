@@ -160,10 +160,9 @@ def ordering_menu(restaurant_id: str):
 def ordering_create(
     body: NewOrder,
     idempotency_key: str | None = Header(default=None),
-    x_foody_demo_code: str | None = Header(default=None),
 ):
     if public_ordering.enabled():
-        public_ordering.require_invitation(x_foody_demo_code, idempotency_key)
+        public_ordering.require_order_key(idempotency_key)
         from src.ordering.public_reviews import tracking_secret
 
         tracking_secret("configuration-check")  # fail before committing without a private key

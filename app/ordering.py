@@ -97,11 +97,7 @@ def _finish_pending():
                 "POST",
                 "/ordering/orders",
                 payload=pending["payload"],
-                headers={
-                    "Idempotency-Key": pending["key"],
-                    **({"X-Foody-Demo-Code": st.session_state.get("ordering_demo_code", "")}
-                       if public_demo() else {}),
-                },
+                headers={"Idempotency-Key": pending["key"]},
             )
     except ValueError as error:
         if isinstance(error, APIError) and error.status in {400, 401, 403, 404, 409, 422}:
@@ -321,8 +317,6 @@ def _cart_view(restaurant_id):
         name = st.text_input("Họ và tên", max_chars=100)
         phone = st.text_input("Số điện thoại", max_chars=30)
         address = st.text_area("Địa chỉ giao hàng", height=80, max_chars=500)
-        if public_demo():
-            st.text_input("Mã mời demo", type="password", key="ordering_demo_code", max_chars=128)
         st.caption(
             "Thông tin giao hàng chỉ dùng trong phiên này."
             if public_demo() else
@@ -330,9 +324,6 @@ def _cart_view(restaurant_id):
         )
         submit = st.form_submit_button("Đặt đơn", type="primary", use_container_width=True)
     if submit:
-        if public_demo() and not st.session_state.get("ordering_demo_code"):
-            st.warning("Vui lòng nhập mã mời do người trình diễn cung cấp.")
-            return
         if error := _validate_customer(name, phone, address):
             st.warning(error)
             return
