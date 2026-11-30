@@ -94,7 +94,7 @@ Qwen đọc khoảng 21 token/giây và sinh khoảng 4,5 token/giây; máy có 
 
 ## Giới hạn hiện tại
 
-- Chưa có Airflow, Snowflake, Prometheus, Grafana trên cluster (giai đoạn 5, 6).
+- Chưa có Airflow và Snowflake trên cluster (giai đoạn 6). Giám sát: xem `MONITORING.md`.
 - Một node, không có tính sẵn sàng cao; chưa sao lưu database.
 - Container ứng dụng còn chạy bằng root; image còn lỗ hổng đã biết (`CI.md`).
 - Tên miền dùng dịch vụ `sslip.io`; chứng chỉ do Let's Encrypt hoặc ZeroSSL cấp tự động.

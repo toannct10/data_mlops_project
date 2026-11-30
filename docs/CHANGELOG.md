@@ -1,5 +1,12 @@
 # Nhật ký thay đổi
 
+## 30/11/2026 — Giai đoạn 5 (Prometheus và Grafana trên Kubernetes)
+
+- File mới: `deploy/k8s/monitoring/`, `deploy/prepare-manifests.sh`, `docs/MONITORING.md`.
+- File sửa: `.github/workflows/ci.yml`, `deploy/k8s/kustomization.yaml`, `deploy/host/bootstrap.sh` (mật khẩu Grafana), `deploy/aws/foody-cloud.ps1` (lệnh `monitoring`), `.gitignore`, `README.md`.
+- Đã kiểm tra trên EC2: target, health check, luật cảnh báo, datasource và dashboard Grafana; thử một cảnh báo thật.
+- Lỗi đã sửa: số liệu ổ đĩa trống do dùng mount `/` thay vì `/var`.
+
 ## 30/11/2026 — Giai đoạn 4 (Kubernetes, Argo CD, EC2)
 
 - File mới: `deploy/` (manifest, Argo CD, script máy chủ, script AWS), `docs/DEPLOY.md`.
