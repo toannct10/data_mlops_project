@@ -4,6 +4,7 @@ import sys
 from datetime import datetime, timedelta
 
 from airflow import DAG
+from airflow.exceptions import AirflowFailException
 from airflow.operators.python import PythonOperator
 from airflow.utils.trigger_rule import TriggerRule
 
@@ -30,7 +31,7 @@ def ingest_reviews(ti):
 
     batch = ti.xcom_pull(task_ids="publish_committed_events")
     if not isinstance(batch, dict) or "event_ids" not in batch:
-        raise ValueError("Missing scoped publication batch")
+        raise AirflowFailException("Missing scoped publication batch")
     return ingest(batch["event_ids"])
 
 
@@ -93,7 +94,7 @@ def refresh_reviews(ti):
 
     batch = ti.xcom_pull(task_ids="load_snowflake_incremental")
     if not isinstance(batch, dict):
-        raise ValueError("Review ingestion did not complete")
+        raise AirflowFailException("Review ingestion did not complete")
     return refresh_marts(batch)
 
 
