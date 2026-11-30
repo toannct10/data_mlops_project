@@ -1,0 +1,59 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: postgres}}
+  template:
+    metadata: {labels: {app: postgres}}
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      containers:
+      - name: postgres
+        image: postgres@sha256:01ea903aa65deb58eb49d6e09d859ecff63a6bb7d61feca55f2abad71d08f72a
+        env:
+        - {name: POSTGRES_USER, value: foody}
+        - {name: POSTGRES_DB, value: foody}
+        - name: POSTGRES_PASSWORD
+          valueFrom: {secretKeyRef: {name: foody-app, key: DB_PASSWORD}}
+        - name: PORTABLE_AI_PASSWORD
+          valueFrom: {secretKeyRef: {name: foody-app, key: AI_PASSWORD}}
+        ports: [{containerPort: 5432}]
+        volumeMounts:
+        - {name: data, mountPath: /var/lib/postgresql/data}
+        - {name: bootstrap, mountPath: /bootstrap, readOnly: true}
+        # Runs only when the data volume is empty.
+        - {name: bootstrap, mountPath: /docker-entrypoint-initdb.d/10_restore.sh, subPath: 10_restore.sh, readOnly: true}
+        # TCP probes stay unready during the temporary socket-only init server.
+        startupProbe:
+          exec: {command: [pg_isready, -h, 127.0.0.1, -U, foody, -d, foody]}
+          periodSeconds: 5
+          failureThreshold: 120
+        readinessProbe:
+          exec: {command: [pg_isready, -h, 127.0.0.1, -U, foody, -d, foody]}
+          periodSeconds: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          exec: {command: [pg_isready, -h, 127.0.0.1, -U, foody, -d, foody]}
+          periodSeconds: 20
+          timeoutSeconds: 5
+          failureThreshold: 6
+        resources:
+          requests: {cpu: 100m, memory: 256Mi}
+          limits: {memory: 1Gi}
+      volumes:
+      - name: data
+        persistentVolumeClaim: {claimName: postgres}
+      - name: bootstrap
+        hostPath: {path: /srv/foody/bootstrap, type: Directory}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+spec:
+  selector: {app: postgres}
+  ports: [{port: 5432, targetPort: 5432}]

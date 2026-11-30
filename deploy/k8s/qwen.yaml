@@ -1,0 +1,65 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: qwen
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: qwen}}
+  template:
+    metadata: {labels: {app: qwen}}
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      containers:
+      - name: llama
+        image: ghcr.io/ggml-org/llama.cpp@sha256:c7b03e45cff9c4e984acd39032a6f3a82c811075b72bf176e329f84b8598c135
+        args:
+        - -m
+        - /models/qwen_v3/qwen2.5-3b-instruct-q4_k_m.gguf
+        - --host
+        - 0.0.0.0
+        - --port
+        - "8193"
+        - --ctx-size
+        - "2048"
+        - --parallel
+        - "1"
+        - --threads
+        - "3"
+        - --n-gpu-layers
+        - "0"
+        ports: [{containerPort: 8193}]
+        startupProbe:
+          httpGet: {path: /health, port: 8193}
+          periodSeconds: 10
+          timeoutSeconds: 10
+          failureThreshold: 90
+        readinessProbe:
+          httpGet: {path: /health, port: 8193}
+          periodSeconds: 20
+          timeoutSeconds: 10
+        livenessProbe:
+          httpGet: {path: /health, port: 8193}
+          periodSeconds: 30
+          timeoutSeconds: 15
+          failureThreshold: 10
+        resources:
+          requests: {cpu: "1", memory: 2Gi}
+          limits: {memory: 5Gi}
+        securityContext: {allowPrivilegeEscalation: false}
+        volumeMounts:
+        - {name: models, mountPath: /models, readOnly: true}
+      volumes:
+      - name: models
+        hostPath: {path: /srv/foody/models, type: Directory}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: qwen
+spec:
+  selector: {app: qwen}
+  ports: [{port: 8193, targetPort: 8193}]

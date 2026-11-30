@@ -1,0 +1,139 @@
+# Intelligence dashboard (reads the database directly).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: streamlit
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: streamlit}}
+  template:
+    metadata: {labels: {app: streamlit}}
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      containers:
+      - name: bi
+        image: foody-app
+        command: [python, -m, src.ui.launch_bi]
+        envFrom: [{configMapRef: {name: foody-config}}]
+        env:
+        - name: DB_PASSWORD
+          valueFrom: {secretKeyRef: {name: foody-app, key: DB_PASSWORD}}
+        - name: AI_PASSWORD
+          valueFrom: {secretKeyRef: {name: foody-app, key: AI_PASSWORD}}
+        - {name: FOODY_DATABASE_URL, value: "postgresql://foody:$(DB_PASSWORD)@postgres:5432/foody"}
+        - {name: FOODY_AI_DATABASE_URL, value: "postgresql://foody_ai_readonly:$(AI_PASSWORD)@postgres:5432/foody"}
+        - {name: FOODY_STREAMLIT_METRICS_PORT, value: "8002"}
+        ports: [{containerPort: 8501}, {containerPort: 8002}]
+        startupProbe:
+          httpGet: {path: /_stcore/health, port: 8501}
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          httpGet: {path: /_stcore/health, port: 8501}
+          periodSeconds: 20
+          timeoutSeconds: 10
+        livenessProbe:
+          httpGet: {path: /_stcore/health, port: 8501}
+          periodSeconds: 30
+          timeoutSeconds: 15
+          failureThreshold: 6
+        resources:
+          requests: {cpu: 100m, memory: 512Mi}
+          limits: {memory: 3Gi}
+        securityContext: {allowPrivilegeEscalation: false}
+        volumeMounts:
+        - {name: data, mountPath: /app/data}
+        - {name: runtime, mountPath: /app/state, subPath: state}
+        - {name: runtime, mountPath: /app/logs, subPath: logs}
+        - {name: runtime, mountPath: /app/outputs, subPath: outputs}
+        - {name: models, mountPath: /app/models, readOnly: true}
+        - {name: reports, mountPath: /app/reports, readOnly: true}
+        - {name: bootstrap, mountPath: /app/bootstrap, readOnly: true}
+        - {name: assets, mountPath: /app/app/assets, readOnly: true}
+      volumes:
+      - name: data
+        persistentVolumeClaim: {claimName: app-data}
+      - name: runtime
+        persistentVolumeClaim: {claimName: app-runtime}
+      - name: models
+        hostPath: {path: /srv/foody/models, type: Directory}
+      - name: reports
+        hostPath: {path: /srv/foody/reports, type: Directory}
+      - name: bootstrap
+        hostPath: {path: /srv/foody/bootstrap, type: Directory}
+      - name: assets
+        hostPath: {path: /srv/foody/app/assets, type: Directory}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: streamlit
+spec:
+  selector: {app: streamlit}
+  ports:
+  - {name: web, port: 8501, targetPort: 8501}
+  - {name: metrics, port: 8002, targetPort: 8002}
+---
+# Customer ordering site: talks to the API only, holds no database or operator secrets.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ordering-web
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: ordering-web}}
+  template:
+    metadata: {labels: {app: ordering-web}}
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      containers:
+      - name: ordering
+        image: foody-app
+        command: [python, -m, streamlit, run, app/ordering.py, --server.address, 0.0.0.0, --server.port, "8502"]
+        env:
+        - {name: FOODY_PORTABLE, value: "true"}
+        - {name: FOODY_PORTABLE_MODE, value: local}
+        - {name: FOODY_MODE, value: local}
+        - {name: FOODY_ORDERING_API_URL, value: "http://rag-backend:8000"}
+        - {name: FOODY_PUBLIC_ORDERING_DEMO, value: "true"}
+        ports: [{containerPort: 8502}]
+        startupProbe:
+          httpGet: {path: /_stcore/health, port: 8502}
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          httpGet: {path: /_stcore/health, port: 8502}
+          periodSeconds: 20
+          timeoutSeconds: 10
+        livenessProbe:
+          httpGet: {path: /_stcore/health, port: 8502}
+          periodSeconds: 30
+          timeoutSeconds: 15
+          failureThreshold: 6
+        resources:
+          requests: {cpu: 50m, memory: 128Mi}
+          limits: {memory: 1Gi}
+        securityContext: {allowPrivilegeEscalation: false}
+        volumeMounts:
+        - {name: assets, mountPath: /app/app/assets, readOnly: true}
+      volumes:
+      - name: assets
+        hostPath: {path: /srv/foody/app/assets, type: Directory}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ordering-web
+spec:
+  selector: {app: ordering-web}
+  ports: [{port: 8502, targetPort: 8502}]
