@@ -41,8 +41,6 @@ spec:
         - {name: FOODY_PUBLIC_ORDERING_DEMO, value: "true"}
         - name: FOODY_ORDERING_OPERATOR_TOKEN
           valueFrom: {secretKeyRef: {name: foody-app, key: OPERATOR_TOKEN}}
-        - name: FOODY_PUBLIC_ORDERING_CODE
-          valueFrom: {secretKeyRef: {name: foody-app, key: ORDERING_CODE}}
         - name: FOODY_PUBLIC_TRACKING_KEY
           valueFrom: {secretKeyRef: {name: foody-app, key: TRACKING_KEY}}
         ports: [{containerPort: 8000}]
