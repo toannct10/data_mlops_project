@@ -108,7 +108,8 @@ function New-Infrastructure {
         $trust = New-TemporaryFile; $policy = New-TemporaryFile
         try {
             [IO.File]::WriteAllText($trust, '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"ec2.amazonaws.com"},"Action":"sts:AssumeRole"}]}')
-            [IO.File]::WriteAllText($policy, (Get-Content (Join-Path $PSScriptRoot 'artifacts-read-policy.json') -Raw).Replace('REPLACE_BUCKET', $Bucket))
+            $template = Join-Path $PSScriptRoot '../../devops/aws/artifacts-read-policy.json'
+            [IO.File]::WriteAllText($policy, (Get-Content -LiteralPath $template -Raw).Replace('REPLACE_BUCKET', $Bucket))
             $null = Invoke-Aws iam create-role --role-name $Name --assume-role-policy-document "file://$($trust.FullName)" --tags 'Key=Project,Value=foody'
             $null = Invoke-Aws iam put-role-policy --role-name $Name --policy-name read-artifacts --policy-document "file://$($policy.FullName)"
             $null = Invoke-Aws iam create-instance-profile --instance-profile-name $Name
