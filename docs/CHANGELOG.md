@@ -1,5 +1,14 @@
 # Nhật ký thay đổi
 
+## 30/11/2026 — Giai đoạn 4 (Kubernetes, Argo CD, EC2)
+
+- File mới: `deploy/` (manifest, Argo CD, script máy chủ, script AWS), `docs/DEPLOY.md`.
+- File sửa: `.github/workflows/ci.yml` (kiểm tra manifest và shell script, job cập nhật nhánh `deploy`), `README.md`, `docs/CI.md`.
+- AWS: VPC riêng, security group, IAM role chỉ đọc artifact, key pair, EC2 `t3.xlarge` ổ 100 GB, Elastic IP.
+- Đã kiểm tra: Argo CD `Synced Healthy`; hai trang HTTPS trả 401 khi thiếu hoặc sai mật khẩu, 200 khi đúng, WebSocket 101; cổng 8000, 5432, 8193, 8501, 8502, 6443, 9090 đóng; Pod không truy cập được metadata AWS; tự đồng bộ sau khi push; tắt và bật lại máy phục hồi đủ dịch vụ.
+- Lỗi đã sửa: sai đường dẫn file chính sách IAM; lệnh `start` báo sẵn sàng quá sớm.
+- Chưa kiểm tra: đặt món trên cloud, giao diện trên trình duyệt thật. Qwen chậm (xem `DEPLOY.md`).
+
 ## 30/11/2026 — Giai đoạn 3 (model và dữ liệu trên S3)
 
 - File mới: `src/portable/artifacts.py`, `config/portable/artifacts.json` (93 file, 3,2 GB), `tests/test_artifacts.py`, `devops/aws/artifacts-read-policy.json`, `docs/ARTIFACTS.md`.

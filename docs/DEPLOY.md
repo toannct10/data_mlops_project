@@ -13,7 +13,8 @@ Set-ExecutionPolicy -Scope Process Bypass
 .\deploy\aws\foody-cloud.ps1 stop          # TẮT sau khi dùng xong
 ```
 
-- Nên bật trước giờ demo ít nhất 15 phút, mở thử cả hai trang và hỏi thử một câu AI.
+- `start` mất khoảng 1,5–3 phút. Nên bật trước giờ demo ít nhất 15 phút, mở thử cả hai trang và hỏi thử một câu AI.
+- **Câu hỏi dùng Qwen rất chậm trên máy này** (xem *Hiệu năng đo được*). Khi demo, ưu tiên câu hỏi số liệu doanh thu.
 - Địa chỉ web không đổi sau mỗi lần bật tắt (Elastic IP).
 - Trình duyệt hỏi tài khoản, mật khẩu: lấy từ lệnh `credentials` (`WEB_USER`, `WEB_PASSWORD`).
 - Đặt món cần thêm mã mời `ORDERING_CODE`. `OPERATOR_TOKEN` dùng cho Order Control, **không** đưa cho giám khảo.
@@ -78,6 +79,18 @@ Cần AWS CLI đã đăng nhập và OpenSSH. Khóa SSH lưu tại `~/.ssh/foody
 ## Gỡ bỏ hoàn toàn
 
 Thực hiện thủ công trên AWS Console, lọc theo tag `Project=foody`: tắt *termination protection* rồi terminate instance; release Elastic IP; xóa security group, VPC, key pair, IAM role và instance profile `foody-mlops`. Bucket S3 xóa riêng.
+
+## Hiệu năng đo được (30/11/2026, `t3.xlarge`)
+
+| Tác vụ | Thời gian |
+|---|---|
+| Hỏi doanh thu theo tháng (SQL có sẵn) | khoảng 1 giây |
+| Phân tích một đánh giá bằng TF-IDF và PhoBERT, gồm nạp model lần đầu | khoảng 17 giây |
+| Cross Analysis đếm đánh giá tiêu cực | khoảng 62 giây |
+| Hỏi đáp RAG với Qwen | khoảng 155 giây, kết thúc bằng câu trả lời trích xuất dự phòng |
+| Push code đến khi Pod chạy image mới | khoảng 5,5 phút |
+
+Qwen đọc khoảng 21 token/giây và sinh khoảng 4,5 token/giây; máy có 4 vCPU (2 nhân vật lý). Chưa tối ưu số luồng hay đổi loại máy.
 
 ## Giới hạn hiện tại
 

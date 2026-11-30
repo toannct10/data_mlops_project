@@ -68,6 +68,18 @@ function Wait-Ssh {
     }
     throw 'SSH did not become available'
 }
+function Wait-Web {
+    # 401 means the proxy answers over valid HTTPS and is asking for the password.
+    $dashed = (Find-Address).PublicIp.Replace('.', '-')
+    foreach ($site in 'order', 'bi') {
+        $code = ''
+        for ($i = 0; $i -lt 60 -and $code -ne '401'; $i++) {
+            $code = & curl.exe -s -m 10 -o NUL -w '%{http_code}' "https://$site.$dashed.sslip.io/"
+            if ($code -ne '401') { Start-Sleep -Seconds 5 }
+        }
+        if ($code -ne '401') { throw "https://$site.$dashed.sslip.io is not answering yet; run status in a few minutes" }
+    }
+}
 function Show-Urls {
     $address = Find-Address
     if ($address) {
@@ -166,7 +178,9 @@ try {
             $null = Invoke-Aws ec2 wait instance-running --instance-ids $i.InstanceId
             Update-SshRule; Wait-Ssh
             Write-Host 'Instance is running. Waiting for the application (usually a few minutes)...'
-            Invoke-Remote "sudo bash -c 'for i in `$(seq 1 90); do kubectl --kubeconfig /root/.kube/config -n foody wait --for=condition=Available deploy --all --timeout=10s >/dev/null 2>&1 && exit 0; sleep 5; done; exit 1'"
+            # Ask each service directly: right after boot Kubernetes still reports the old status.
+            Invoke-Remote "sudo bash -c 'export KUBECONFIG=/root/.kube/config; for i in `$(seq 1 120); do ok=1; for t in rag-backend:8000/proxy/health streamlit:8501/proxy/_stcore/health ordering-web:8502/proxy/_stcore/health qwen:8193/proxy/health; do kubectl get --raw /api/v1/namespaces/foody/services/`$t --request-timeout=10s >/dev/null 2>&1 || ok=0; done; [ `$ok = 1 ] && exit 0; sleep 5; done; exit 1'"
+            Wait-Web
             Write-Host 'Application is ready.'; Show-Urls
         }
         'stop' {
