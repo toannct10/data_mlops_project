@@ -1,0 +1,97 @@
+# Sync orchestrator. Without the Secrets "foody-cloud" and "foody-snowflake-key"
+# (created by deploy/host/enable-sync.sh) it runs with cloud synchronisation disabled.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: airflow
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 2Gi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: airflow
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: airflow}}
+  template:
+    metadata: {labels: {app: airflow}}
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      initContainers:
+      # The status ledger is shared with the web pages, which run as another user.
+      - name: prepare-outputs
+        image: foody-airflow
+        securityContext: {runAsUser: 0}
+        command: [bash, -c, "mkdir -p /out/airflow && chown -R 50000:0 /out/airflow && chmod -R a+rwX /out/airflow"]
+        volumeMounts:
+        - {name: runtime, mountPath: /out, subPath: outputs}
+      containers:
+      - name: airflow
+        image: foody-airflow
+        command: [bash, -c, "rm -f /opt/airflow/airflow-webserver.pid; exec airflow standalone"]
+        # Later sources win: foody-cloud overrides the local defaults.
+        envFrom:
+        - configMapRef: {name: foody-config}
+        - secretRef: {name: foody-cloud, optional: true}
+        env:
+        - name: DB_PASSWORD
+          valueFrom: {secretKeyRef: {name: foody-app, key: DB_PASSWORD}}
+        - {name: FOODY_DATABASE_URL, value: "postgresql://foody:$(DB_PASSWORD)@postgres:5432/foody"}
+        - {name: AIRFLOW__DATABASE__SQL_ALCHEMY_CONN, value: "sqlite:////opt/airflow/state/airflow.db"}
+        - {name: AIRFLOW__CORE__EXECUTOR, value: SequentialExecutor}
+        - {name: AIRFLOW__CORE__DAGS_FOLDER, value: /app/review_dags}
+        - {name: AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION, value: "True"}
+        - {name: AIRFLOW__CORE__LOAD_EXAMPLES, value: "False"}
+        - {name: AIRFLOW__CORE__DEFAULT_TIMEZONE, value: Asia/Ho_Chi_Minh}
+        - {name: AIRFLOW__WEBSERVER__WORKERS, value: "1"}
+        ports: [{containerPort: 8080}]
+        startupProbe:
+          httpGet: {path: /health, port: 8080}
+          periodSeconds: 10
+          timeoutSeconds: 10
+          failureThreshold: 60
+        readinessProbe:
+          httpGet: {path: /health, port: 8080}
+          periodSeconds: 30
+          timeoutSeconds: 15
+        livenessProbe:
+          httpGet: {path: /health, port: 8080}
+          periodSeconds: 60
+          timeoutSeconds: 20
+          failureThreshold: 5
+        resources:
+          requests: {cpu: 100m, memory: 768Mi}
+          limits: {memory: 3Gi}
+        securityContext: {allowPrivilegeEscalation: false}
+        volumeMounts:
+        - {name: state, mountPath: /opt/airflow/state}
+        - {name: runtime, mountPath: /app/outputs, subPath: outputs}
+        - {name: scratch, mountPath: /app/logs, subPath: logs}
+        - {name: scratch, mountPath: /app/state, subPath: state}
+        - {name: snowflake-key, mountPath: /opt/foody-keys, readOnly: true}
+      volumes:
+      - name: state
+        persistentVolumeClaim: {claimName: airflow}
+      - name: runtime
+        persistentVolumeClaim: {claimName: app-runtime}
+      - name: scratch
+        emptyDir: {}
+      - name: snowflake-key
+        secret: {secretName: foody-snowflake-key, optional: true, defaultMode: 0440}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: airflow
+spec:
+  selector: {app: airflow}
+  ports: [{port: 8080, targetPort: 8080}]
