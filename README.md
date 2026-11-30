@@ -22,7 +22,7 @@ Model, dữ liệu, database dump và ảnh sản phẩm **không có trên GitH
 | `bootstrap/foody.dump` | Database khởi tạo |
 | `app/assets/` | Ảnh món và ảnh bìa |
 
-Các thành phần này nằm trong một bucket S3 **private** và được tải tự động khi khởi động nếu đã cấu hình quyền truy cập ([docs/ARTIFACTS.md](docs/ARTIFACTS.md)). Không có quyền vào bucket thì chỉ clone repository sẽ **chưa chạy được hệ thống**.
+Các thành phần này nằm trong một bucket S3 **private** và được tải tự động khi khởi động nếu đã cấu hình quyền truy cập. Không có quyền vào bucket thì chỉ clone repository sẽ **chưa chạy được hệ thống**.
 
 ## Chạy local khi đã có đủ model và dữ liệu
 
@@ -41,20 +41,13 @@ Test chạy được mà không cần model hay dữ liệu:
 
 ```bash
 # Linux, Python 3.12. torch bản CPU nằm ở kho gói riêng của PyTorch.
-pip install --extra-index-url https://download.pytorch.org/whl/cpu \n  -r requirements-portable-app.lock -r requirements-test.txt
+pip install --extra-index-url https://download.pytorch.org/whl/cpu \
+  -r requirements-portable-app.lock -r requirements-test.txt
 python -m pytest
 ```
 
 ## Tài liệu
 
-- [Audit và kế hoạch nâng cấp](docs/PROJECT_AUDIT.md)
-- [CI và image](docs/CI.md)
-- [Giám sát Prometheus và Grafana](docs/MONITORING.md)
-- [Đồng bộ Snowflake](docs/SYNC.md)
-- [Kiểm thử Sales AI và Cross Analysis](docs/AI_TESTING.md)
-- [Model và dữ liệu trên S3](docs/ARTIFACTS.md)
-- [Triển khai EC2, Kubernetes, Argo CD và cách bật tắt](docs/DEPLOY.md)
-- [Nhật ký thay đổi](docs/CHANGELOG.md)
 - [Bộ 50 câu hỏi kiểm thử AI](ALL_50_AI_QUESTIONS.md) và [các câu từng trả lời sai](AI_FAILED_QUESTIONS.md) (kết quả của lần chạy trước, chưa được kiểm chứng lại)
 
 ## Giấy phép

@@ -54,3 +54,6 @@ CLAUDE.local.md
 .claude/
 .vscode/
 .idea/
+
+# Project notes kept on the owner's machine only
+/docs/

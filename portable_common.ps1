@@ -69,7 +69,7 @@ function Assert-PortableModels {
         if(-not (Test-Path -LiteralPath $path)){$problems+=('Missing: '+$file.path);continue}
         if((Get-Item -LiteralPath $path).Length -ne $file.bytes -or (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant() -ne $file.sha256){$problems+=('Wrong version: '+$file.path)}
     }
-    if($problems.Count){throw (($problems -join "`n")+"`nSet FOODY_ARTIFACT_BUCKET in .env.portable so START_FOODY.ps1 can download the pinned files from S3 (see docs/ARTIFACTS.md), or copy them from the verified release ZIP. Replacement versions are not accepted.")}
+    if($problems.Count){throw (($problems -join "`n")+"`nSet FOODY_ARTIFACT_BUCKET in .env.portable so START_FOODY.ps1 can download the pinned files from S3, or copy them from the verified release ZIP. Replacement versions are not accepted.")}
 }
 function Assert-PortablePorts {
     $cfg=Read-PortableConfig
