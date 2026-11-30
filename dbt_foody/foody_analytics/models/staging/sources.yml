@@ -1,0 +1,9 @@
+version: 2
+
+sources:
+  - name: foody_raw
+    database: "{{ env_var('SNOWFLAKE_DATABASE', 'FOODY') }}"
+    schema: "{{ env_var('SNOWFLAKE_RAW_SCHEMA', 'RAW') }}"
+    tables:
+      - name: orders
+      - name: reviews

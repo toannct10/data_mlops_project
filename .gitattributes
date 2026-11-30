@@ -1,0 +1,5 @@
+# Keep bytes exactly as committed: prompts and artifacts are version-hashed.
+* -text
+# Executed inside Linux containers: must stay LF
+*.sh text eol=lf
+*.jpg binary

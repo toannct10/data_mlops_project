@@ -1,0 +1,53 @@
+# Secrets and private settings
+.env*
+!.env.example
+*.pem
+*.p8
+*.key
+.aws/
+credentials*.json
+
+# Models and data live in S3, never in Git (root folders only: src/models is code)
+/models/
+/data/
+/bootstrap/*.dump
+*.gguf
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.safetensors
+*.joblib
+*.parquet
+*.sqlite
+*.sqlite3
+# Third-party brand/product photos are distributed with the data bundle
+/app/assets/
+
+# Runtime output and caches
+/state/
+/logs/
+/outputs/
+__pycache__/
+*.pyc
+.pytest_cache/
+.pytest_tmp*/
+.ruff_cache/
+.venv*/
+target/
+dbt_packages/
+*.log
+*.tmp
+*.bak
+*.zip
+
+# Release packaging files tied to the original ZIP
+/SHA256SUMS.txt
+/RELEASE_MANIFEST.json
+
+# Local assistant and editor files
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+.vscode/
+.idea/
