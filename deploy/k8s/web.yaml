@@ -27,6 +27,10 @@ spec:
         - {name: FOODY_DATABASE_URL, value: "postgresql://foody:$(DB_PASSWORD)@postgres:5432/foody"}
         - {name: FOODY_AI_DATABASE_URL, value: "postgresql://foody_ai_readonly:$(AI_PASSWORD)@postgres:5432/foody"}
         - {name: FOODY_STREAMLIT_METRICS_PORT, value: "8002"}
+        # Public address of the ordering site, for the link on the restaurant page.
+        - name: ORDERING_HOST
+          valueFrom: {secretKeyRef: {name: foody-edge, key: ORDERING_HOST, optional: true}}
+        - {name: FOODY_ORDERING_PUBLIC_URL, value: "https://$(ORDERING_HOST)"}
         ports: [{containerPort: 8501}, {containerPort: 8002}]
         startupProbe:
           httpGet: {path: /_stcore/health, port: 8501}

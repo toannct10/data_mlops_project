@@ -13,6 +13,8 @@ data:
   ANALYTICS_BACKEND: postgres
   FOODY_CROSS_ANALYTICS_BACKEND: postgres
   QWEN_BASE_URL: http://qwen:8193
+  # The dashboard cannot guess this on Kubernetes (there is no /.dockerenv file).
+  FOODY_BACKEND_URL: http://rag-backend:8000
   TEXT_TO_SQL_ENABLED: "true"
   TEXT_TO_SQL_MAX_ROWS: "100"
   TEXT_TO_SQL_TIMEOUT_SECONDS: "5"
