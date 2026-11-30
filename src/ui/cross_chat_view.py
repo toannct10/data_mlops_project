@@ -1,5 +1,6 @@
 """Conversational Cross Analysis inside the single Business Intelligence page."""
 
+import logging
 import os
 
 import pandas as pd
@@ -65,60 +66,73 @@ def render_cross_chat(restaurant_id, start, end):
                     progress.update(label="Đã đối chiếu Sales và Review", state="complete")
                 st.markdown(result["answer"])
                 show_evidence(result)
-                st.session_state["cross_chat_state"] = result["conversation_state"]
+                st.session_state["cross_chat_state"] = result.get("conversation_state", {})
                 st.session_state["cross_chat_messages"].append(
                     {"role": "assistant", "content": result["answer"], "result": result}
                 )
                 st.session_state["cross_chat_messages"] = st.session_state["cross_chat_messages"][
                     -12:
                 ]
-            except (requests.RequestException, ValueError):
+            except (requests.RequestException, ValueError) as error:
+                logging.getLogger(__name__).warning(
+                    "Cross Analysis request failed: %s", type(error).__name__
+                )
                 st.error(
                     "Chưa thể hoàn tất lượt phân tích. Hãy thử lại; dữ liệu không bị thay đổi."
                 )
 
 
 def show_evidence(result):
-    if result.get("analysis"):
-        analysis = result["analysis"]
-        plan = analysis["plan"]
-        st.caption(
-            "Phạm vi: "
-            + plan["start_date"]
-            + " → "
-            + plan["end_date"]
-            + " · "
-            + plan["year_resolution"]
-        )
-        if analysis["supporting_metrics"]:
+    """Answer paths attach different details; show what is present and never fail on the rest."""
+    if analysis := result.get("analysis"):
+        plan = analysis.get("plan") or {}
+        if plan.get("start_date") and plan.get("end_date"):
+            scope = "Phạm vi: " + str(plan["start_date"]) + " → " + str(plan["end_date"])
+            if plan.get("year_resolution"):
+                scope += " · " + str(plan["year_resolution"])
+            st.caption(scope)
+        if analysis.get("supporting_metrics"):
             with st.expander("Supporting metrics", expanded=True):
                 st.dataframe(pd.DataFrame(analysis["supporting_metrics"]), hide_index=True)
-        if analysis["review_evidence"]:
+        if analysis.get("review_evidence"):
             with st.expander("Review evidence"):
                 for e in analysis["review_evidence"]:
                     st.caption(
-                        e["restaurant_name"] + " · " + e["date"] + " · Review ID " + e["review_id"]
+                        " · ".join(
+                            str(e[name])
+                            for name in ("restaurant_name", "date", "period")
+                            if e.get(name)
+                        )
+                        + " · Review ID "
+                        + str(e.get("review_id", "—"))
                     )
-                    st.write(e["text"])
-        st.caption(
-            "Source: "
-            + str(analysis["freshness"]["structured_source"] or "RAG V3")
-            + " · Query checked: "
-            + str(analysis["freshness"]["checked_at_utc"])
-        )
-        if analysis["freshness"].get("data_timestamps"):
-            st.caption("Data freshness: " + str(analysis["freshness"]["data_timestamps"]))
-        if analysis["freshness"].get("review_source"):
-            st.caption(analysis["freshness"]["review_source"])
+                    st.write(e.get("text", ""))
+        if freshness := analysis.get("freshness"):
+            st.caption(
+                "Source: "
+                + str(freshness.get("structured_source") or "RAG V3")
+                + " · Query checked: "
+                + str(freshness.get("checked_at_utc") or "—")
+            )
+            if freshness.get("data_timestamps"):
+                st.caption("Data freshness: " + str(freshness["data_timestamps"]))
+            if freshness.get("review_source"):
+                st.caption(freshness["review_source"])
         details = result.get("sql_details")
         if details and details.get("sql"):
             with st.expander(
                 "Generated SQL" if details.get("generated") else "Executed verified SQL"
             ):
                 st.code(details["sql"], language="sql")
-                st.caption(details["backend"] + " · " + details["execution_mode"])
+                st.caption(
+                    " · ".join(
+                        str(details[name]) for name in ("backend", "execution_mode") if details.get(name)
+                    )
+                )
         return
-    packet = result["evidence_packet"]
+    packet = result.get("evidence_packet")
+    if not packet:
+        return
     with st.expander("Dữ liệu hỗ trợ và trích dẫn", expanded=False):
         scope = packet["plan"]
         st.caption(
