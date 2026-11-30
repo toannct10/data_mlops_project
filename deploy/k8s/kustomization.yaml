@@ -18,7 +18,7 @@ resources:
 images:
 - name: foody-app
   newName: ghcr.io/toannct10/data_mlops_project-app
-  newTag: 56d4da0e3931f4a715925f3bbf55e94aa658d65b
+  newTag: 43c53b01694f95136174c8d5f8fda1cb2a0ae96d
 - name: foody-airflow
   newName: ghcr.io/toannct10/data_mlops_project-airflow
-  newTag: 56d4da0e3931f4a715925f3bbf55e94aa658d65b
+  newTag: 43c53b01694f95136174c8d5f8fda1cb2a0ae96d
