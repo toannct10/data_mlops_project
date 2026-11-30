@@ -1,0 +1,77 @@
+# Not public: reach it through the SSH tunnel (foody-cloud.ps1 monitoring).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: grafana
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 1Gi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grafana
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: grafana}}
+  template:
+    metadata: {labels: {app: grafana}}
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext: {runAsUser: 472, runAsGroup: 472, fsGroup: 472}
+      containers:
+      - name: grafana
+        image: grafana/grafana@sha256:db6ff9a4a98d4117bec4e75cbddcae6015a861cfd85075bac1f4786e2c46623f
+        env:
+        - {name: GF_SECURITY_ADMIN_USER, value: admin}
+        - name: GF_SECURITY_ADMIN_PASSWORD
+          valueFrom: {secretKeyRef: {name: foody-grafana, key: ADMIN_PASSWORD}}
+        - {name: GF_ANALYTICS_REPORTING_ENABLED, value: "false"}
+        - {name: GF_ANALYTICS_CHECK_FOR_UPDATES, value: "false"}
+        - {name: GF_PLUGINS_PLUGIN_ADMIN_ENABLED, value: "false"}
+        - {name: GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH, value: /var/lib/grafana-dashboards/foody-infra.json}
+        - {name: GF_PATHS_PROVISIONING, value: /etc/grafana/provisioning}
+        ports: [{containerPort: 3000}]
+        readinessProbe:
+          httpGet: {path: /api/health, port: 3000}
+          periodSeconds: 10
+        livenessProbe:
+          httpGet: {path: /api/health, port: 3000}
+          initialDelaySeconds: 60
+          periodSeconds: 30
+          failureThreshold: 6
+        resources:
+          requests: {cpu: 50m, memory: 128Mi}
+          limits: {memory: 512Mi}
+        securityContext: {allowPrivilegeEscalation: false}
+        volumeMounts:
+        - {name: data, mountPath: /var/lib/grafana}
+        - {name: datasources, mountPath: /etc/grafana/provisioning/datasources, readOnly: true}
+        - {name: providers, mountPath: /etc/grafana/provisioning/dashboards, readOnly: true}
+        # Same path as in devops/grafana/provisioning/dashboards.
+        - {name: dashboards, mountPath: /var/lib/grafana/dashboards, readOnly: true}
+        - {name: dashboards, mountPath: /var/lib/grafana-dashboards, readOnly: true}
+      volumes:
+      - name: data
+        persistentVolumeClaim: {claimName: grafana}
+      - name: datasources
+        configMap: {name: grafana-datasources}
+      - name: providers
+        configMap: {name: grafana-providers}
+      - name: dashboards
+        configMap: {name: grafana-dashboards}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: grafana
+spec:
+  selector: {app: grafana}
+  ports: [{port: 3000, targetPort: 3000}]

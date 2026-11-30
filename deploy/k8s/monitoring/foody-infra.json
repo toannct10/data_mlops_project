@@ -1,0 +1,560 @@
+{
+ "uid": "foody-infra",
+ "title": "Foody Infrastructure & Kubernetes",
+ "tags": [
+  "foody"
+ ],
+ "schemaVersion": 39,
+ "refresh": "30s",
+ "time": {
+  "from": "now-1h",
+  "to": "now"
+ },
+ "timezone": "Asia/Ho_Chi_Minh",
+ "panels": [
+  {
+   "id": 1,
+   "title": "CPU máy chủ",
+   "type": "stat",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "foody-prometheus"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 6,
+    "h": 5
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 75
+       },
+       {
+        "color": "red",
+        "value": 90
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "foody-prometheus"
+     },
+     "expr": "100 * (1 - avg(rate(node_cpu_seconds_total{mode=\"idle\"}[5m])))",
+     "legendFormat": "CPU",
+     "instant": true
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "title": "RAM máy chủ",
+   "type": "stat",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "foody-prometheus"
+   },
+   "gridPos": {
+    "x": 6,
+    "y": 1,
+    "w": 6,
+    "h": 5
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 75
+       },
+       {
+        "color": "red",
+        "value": 90
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "foody-prometheus"
+     },
+     "expr": "100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)",
+     "legendFormat": "RAM",
+     "instant": true
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "title": "Ổ đĩa đã dùng",
+   "type": "stat",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "foody-prometheus"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 2,
+    "w": 6,
+    "h": 5
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 75
+       },
+       {
+        "color": "red",
+        "value": 90
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "foody-prometheus"
+     },
+     "expr": "100 * (1 - node_filesystem_avail_bytes{mountpoint=\"/\"} / node_filesystem_size_bytes{mountpoint=\"/\"})",
+     "legendFormat": "Disk",
+     "instant": true
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "title": "Cảnh báo đang kích hoạt",
+   "type": "stat",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "foody-prometheus"
+   },
+   "gridPos": {
+    "x": 18,
+    "y": 3,
+    "w": 6,
+    "h": 5
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "red",
+        "value": 1
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "foody-prometheus"
+     },
+     "expr": "count(ALERTS{alertstate=\"firing\"}) or vector(0)",
+     "legendFormat": "alerts",
+     "instant": true
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "title": "Tình trạng dịch vụ (health check)",
+   "type": "stat",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "foody-prometheus"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 5,
+    "w": 24,
+    "h": 5
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "red",
+        "value": null
+       },
+       {
+        "color": "green",
+        "value": 1
+       }
+      ]
+     },
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "0": {
+         "text": "DOWN"
+        },
+        "1": {
+         "text": "UP"
+        }
+       }
+      }
+     ]
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "foody-prometheus"
+     },
+     "expr": "probe_success",
+     "legendFormat": "{{service}}",
+     "instant": true
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "title": "CPU theo thời gian",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "foody-prometheus"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 10,
+    "w": 12,
+    "h": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "foody-prometheus"
+     },
+     "expr": "100 * (1 - avg(rate(node_cpu_seconds_total{mode=\"idle\"}[5m])))",
+     "legendFormat": "CPU %",
+     "instant": false
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "title": "RAM theo thời gian",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "foody-prometheus"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 14,
+    "w": 12,
+    "h": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "bytes"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "foody-prometheus"
+     },
+     "expr": "node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes",
+     "legendFormat": "đã dùng",
+     "instant": false
+    },
+    {
+     "refId": "B",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "foody-prometheus"
+     },
+     "expr": "node_memory_MemTotal_bytes",
+     "legendFormat": "tổng",
+     "instant": false
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "title": "CPU theo container (core)",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "foody-prometheus"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 18,
+    "w": 12,
+    "h": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "foody-prometheus"
+     },
+     "expr": "sum by (container) (rate(container_cpu_usage_seconds_total{namespace=\"foody\",container!=\"\"}[5m]))",
+     "legendFormat": "{{container}}",
+     "instant": false
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "title": "RAM theo container",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "foody-prometheus"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 22,
+    "w": 12,
+    "h": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "bytes"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "foody-prometheus"
+     },
+     "expr": "sum by (container) (container_memory_working_set_bytes{namespace=\"foody\",container!=\"\"})",
+     "legendFormat": "{{container}}",
+     "instant": false
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "title": "Deployment sẵn sàng",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "foody-prometheus"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 26,
+    "w": 12,
+    "h": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "foody-prometheus"
+     },
+     "expr": "kube_deployment_status_replicas_available{namespace=\"foody\"}",
+     "legendFormat": "{{deployment}}",
+     "instant": false
+    }
+   ]
+  },
+  {
+   "id": 11,
+   "title": "Số lần container khởi động lại",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "foody-prometheus"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 30,
+    "w": 12,
+    "h": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "foody-prometheus"
+     },
+     "expr": "sum by (pod) (kube_pod_container_status_restarts_total{namespace=~\"foody|argocd\"})",
+     "legendFormat": "{{pod}}",
+     "instant": false
+    }
+   ]
+  },
+  {
+   "id": 12,
+   "title": "Thời gian phản hồi health check",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "foody-prometheus"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 34,
+    "w": 12,
+    "h": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "foody-prometheus"
+     },
+     "expr": "probe_duration_seconds",
+     "legendFormat": "{{service}}",
+     "instant": false
+    }
+   ]
+  },
+  {
+   "id": 13,
+   "title": "Prometheus targets",
+   "type": "timeseries",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "foody-prometheus"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 38,
+    "w": 12,
+    "h": 8
+   },
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short"
+    },
+    "overrides": []
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "foody-prometheus"
+     },
+     "expr": "up",
+     "legendFormat": "{{job}}",
+     "instant": false
+    }
+   ]
+  }
+ ]
+}

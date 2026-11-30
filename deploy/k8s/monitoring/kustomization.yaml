@@ -1,0 +1,24 @@
+# files/ is filled from devops/ by deploy/prepare-manifests.sh so that Docker Compose
+# and Kubernetes share one copy of the alert rules, datasource and application dashboard.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+- prometheus.yaml
+- exporters.yaml
+- grafana.yaml
+configMapGenerator:
+- name: prometheus-config
+  files:
+  - prometheus.yml
+  - alerts.yml=files/alerts.yml
+  - k8s-alerts.yml
+- name: grafana-datasources
+  files:
+  - files/prometheus.yaml
+- name: grafana-providers
+  files:
+  - files/foody.yaml
+- name: grafana-dashboards
+  files:
+  - files/foody-devops.json
+  - foody-infra.json

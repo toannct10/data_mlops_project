@@ -12,7 +12,8 @@ resources:
 - web.yaml
 - qwen.yaml
 - edge.yaml
+- monitoring
 images:
 - name: foody-app
   newName: ghcr.io/toannct10/data_mlops_project-app
-  newTag: 85ca8c0aab1c93c381b6d3be50c31ac4a48e9ea2
+  newTag: ef4cd458241f69869f330863dfdae161530a7ec5

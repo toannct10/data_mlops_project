@@ -1,0 +1,48 @@
+groups:
+  - name: foody_infrastructure
+    rules:
+      - alert: TargetDown
+        expr: up == 0
+        for: 3m
+        labels: {severity: critical, component: monitoring}
+        annotations: {summary: "Prometheus cannot scrape {{ $labels.job }}"}
+      - alert: ServiceHealthCheckFailed
+        expr: probe_success == 0
+        for: 2m
+        labels: {severity: critical, component: application}
+        annotations: {summary: "Health check failing for {{ $labels.service }}"}
+      - alert: HostHighCpu
+        expr: 100 * (1 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m]))) > 90
+        for: 10m
+        labels: {severity: warning, component: infrastructure}
+        annotations: {summary: "Host CPU above 90 percent for 10 minutes"}
+      - alert: HostMemoryLow
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.10
+        for: 5m
+        labels: {severity: critical, component: infrastructure}
+        annotations: {summary: "Less than 10 percent of host memory available"}
+      - alert: DiskSpaceWarning
+        expr: node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} < 0.20
+        for: 10m
+        labels: {severity: warning, component: infrastructure}
+        annotations: {summary: "Less than 20 percent disk space free"}
+      - alert: DiskSpaceCritical
+        expr: node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} < 0.10
+        for: 5m
+        labels: {severity: critical, component: infrastructure}
+        annotations: {summary: "Less than 10 percent disk space free"}
+      - alert: DeploymentUnavailable
+        expr: kube_deployment_status_replicas_available{namespace=~"foody|argocd"} < kube_deployment_spec_replicas{namespace=~"foody|argocd"}
+        for: 5m
+        labels: {severity: critical, component: kubernetes}
+        annotations: {summary: "Deployment {{ $labels.deployment }} has unavailable replicas"}
+      - alert: ContainerRestarting
+        expr: increase(kube_pod_container_status_restarts_total{namespace=~"foody|argocd"}[15m]) > 2
+        labels: {severity: warning, component: kubernetes}
+        annotations: {summary: "Container {{ $labels.container }} restarted repeatedly"}
+      - alert: ContainerOOMKilled
+        expr: |
+          kube_pod_container_status_last_terminated_reason{namespace=~"foody|argocd",reason="OOMKilled"} == 1
+          and on (namespace, pod, container) increase(kube_pod_container_status_restarts_total[15m]) > 0
+        labels: {severity: warning, component: kubernetes}
+        annotations: {summary: "Container {{ $labels.container }} was killed for exceeding memory"}

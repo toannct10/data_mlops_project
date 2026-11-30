@@ -1,0 +1,78 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+rule_files:
+  - /etc/prometheus/alerts.yml
+  - /etc/prometheus/k8s-alerts.yml
+scrape_configs:
+  # Job names foody-api and foody-streamlit are used by the existing rules and dashboard.
+  - job_name: foody-api
+    static_configs:
+      - targets: ["rag-backend:8000"]
+  - job_name: foody-streamlit
+    static_configs:
+      - targets: ["streamlit:8002"]
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+  - job_name: node
+    static_configs:
+      - targets: ["node-exporter:9100"]
+  - job_name: kube-state-metrics
+    static_configs:
+      - targets: ["kube-state-metrics:8080"]
+
+  # Kubelet and container metrics, read through the API server.
+  - job_name: kubelet
+    scheme: https
+    tls_config:
+      ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+    authorization:
+      credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+    kubernetes_sd_configs:
+      - role: node
+    relabel_configs:
+      - target_label: __address__
+        replacement: kubernetes.default.svc:443
+      - source_labels: [__meta_kubernetes_node_name]
+        target_label: __metrics_path__
+        replacement: /api/v1/nodes/$1/proxy/metrics
+  - job_name: cadvisor
+    scheme: https
+    tls_config:
+      ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+    authorization:
+      credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+    kubernetes_sd_configs:
+      - role: node
+    relabel_configs:
+      - target_label: __address__
+        replacement: kubernetes.default.svc:443
+      - source_labels: [__meta_kubernetes_node_name]
+        target_label: __metrics_path__
+        replacement: /api/v1/nodes/$1/proxy/metrics/cadvisor
+
+  # Application health checks.
+  - job_name: health-http
+    metrics_path: /probe
+    params: {module: [http_2xx]}
+    static_configs:
+      - {targets: ["http://rag-backend:8000/health"], labels: {service: backend}}
+      - {targets: ["http://ordering-web:8502/_stcore/health"], labels: {service: ordering-web}}
+      - {targets: ["http://streamlit:8501/_stcore/health"], labels: {service: intelligence}}
+      - {targets: ["http://qwen:8193/health"], labels: {service: qwen}}
+      - {targets: ["http://grafana:3000/api/health"], labels: {service: grafana}}
+    relabel_configs: &probe
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox-exporter:9115
+  - job_name: health-tcp
+    metrics_path: /probe
+    params: {module: [tcp_connect]}
+    static_configs:
+      - {targets: ["postgres:5432"], labels: {service: postgres}}
+      - {targets: ["caddy:443"], labels: {service: https-proxy}}
+    relabel_configs: *probe
