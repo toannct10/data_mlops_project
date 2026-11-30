@@ -1,8 +1,8 @@
-{{ config(materialized='incremental', unique_key=['order_date','restaurant_id','restaurant_name'], incremental_strategy='merge') }}
+{{ config(materialized='incremental', unique_key=['order_date','restaurant_id'], incremental_strategy='merge') }}
 select
     order_date,
     restaurant_id,
-    restaurant_name,
+    max(restaurant_name) as restaurant_name,
     count(*) as total_orders,
     sum(sales_amount) as total_sales,
     avg(sales_amount) as avg_order_value,
@@ -19,5 +19,4 @@ where
 
 group by
     order_date,
-    restaurant_id,
-    restaurant_name
+    restaurant_id

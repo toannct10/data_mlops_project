@@ -2,7 +2,7 @@ with sales as (
 
     select
         restaurant_id,
-        restaurant_name,
+        max(restaurant_name) as restaurant_name,
         count(*) as total_orders,
         sum(sales_amount) as total_sales,
         avg(sales_amount) as avg_order_value,
@@ -10,8 +10,7 @@ with sales as (
         count_if(upper(order_status)='DELIVERED') as delivered_orders
     from {{ ref('stg_orders') }}
     group by
-        restaurant_id,
-        restaurant_name
+        restaurant_id
 
 ),
 
@@ -19,7 +18,7 @@ reviews as (
 
     select
         restaurant_id,
-        restaurant_name,
+        max(restaurant_name) as restaurant_name,
         count(*) as total_reviews,
         avg(rating) as avg_rating,
         avg(case when source='live_web' then rating*2 else rating end) as avg_rating_10,
@@ -29,8 +28,7 @@ reviews as (
         count_if(is_valid_sentiment and overall_sentiment = 'NEGATIVE') as negative_reviews
     from {{ ref('stg_reviews') }}
     group by
-        restaurant_id,
-        restaurant_name
+        restaurant_id
 
 )
 

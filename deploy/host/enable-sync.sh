@@ -65,7 +65,7 @@ kubectl -n foody rollout status deploy/airflow --timeout=12m
 run() { kubectl -n foody exec deploy/airflow -c airflow -- "$@"; }
 
 echo "== First dbt build"
-run bash -c 'cd /app && p=/app/dbt_foody/foody_analytics && /home/airflow/dbt-venv/bin/python -m scripts.run_restricted_dbt build --project-dir $p --profiles-dir $p --target prod' | tail -n 25
+run bash -c 'cd /app && p=/app/dbt_foody/foody_analytics && /home/airflow/dbt-venv/bin/python -m scripts.run_restricted_dbt build --full-refresh --project-dir $p --profiles-dir $p --target prod' | tail -n 25
 echo "== Read-only cloud preflight (identity, bucket, roles)"
 run bash -c 'cd /app && python -m src.portable.control cloud-preflight'
 

@@ -84,7 +84,14 @@ def ingest_sales(event_ids):
     finally:
         cloud.close()
     result = load_incremental_events(event_ids=event_ids)
+    restaurants = sorted({str(order["restaurant_id"]) for _, order in latest.values()})
+    with connection() as conn:
+        names = conn.execute(
+            "SELECT restaurant_id,restaurant_name FROM dim_sales_restaurant WHERE restaurant_id=ANY(%s)",
+            (restaurants,),
+        ).fetchall()
     cloud = snowflake_connection()
+    backfill_restaurant_names(cloud, f"{DATABASE}.{RAW_SCHEMA}.ORDERS", names)
     groups = []
     try:
         q = cloud.cursor()
@@ -108,6 +115,17 @@ def ingest_sales(event_ids):
     finally:
         cloud.close()
     return {**result, "event_ids": event_ids, "groups": groups}
+
+
+def backfill_restaurant_names(cloud, table, names):
+    cursor = cloud.cursor()
+    for restaurant_id, name in names:
+        if name:
+            cursor.execute(
+                f"UPDATE {table} SET RESTAURANT_NAME=%s WHERE RESTAURANT_ID=%s AND RESTAURANT_NAME IS NULL",
+                (name, str(restaurant_id)),
+            )
+    cloud.commit()
 
 
 def run_dbt(models, variables=None):

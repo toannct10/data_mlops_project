@@ -3,7 +3,7 @@ with sales_monthly as (
     select
         date_trunc('month', order_date) as analysis_month,
         restaurant_id,
-        restaurant_name,
+        max(restaurant_name) as restaurant_name,
 
         count(*) as total_orders,
         sum(sales_amount) as total_sales,
@@ -15,8 +15,7 @@ with sales_monthly as (
 
     group by
         date_trunc('month', order_date),
-        restaurant_id,
-        restaurant_name
+        restaurant_id
 
 ),
 
@@ -25,7 +24,7 @@ reviews_monthly as (
     select
         date_trunc('month', review_date) as analysis_month,
         restaurant_id,
-        restaurant_name,
+        max(restaurant_name) as restaurant_name,
 
         count(*) as total_reviews,
         avg(rating) as avg_rating,
@@ -42,8 +41,7 @@ reviews_monthly as (
 
     group by
         date_trunc('month', review_date),
-        restaurant_id,
-        restaurant_name
+        restaurant_id
 
 )
 

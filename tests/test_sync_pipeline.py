@@ -53,6 +53,34 @@ def test_failed_review_dbt_build_does_not_acknowledge(monkeypatch):
         review_automation.refresh_marts({"review_ids": ["r1"]})
 
 
+def test_mart_grain_never_depends_on_the_restaurant_name():
+    marts = ROOT / "dbt_foody/foody_analytics/models/marts"
+    for model in marts.glob("*.sql"):
+        sql = model.read_text("utf-8")
+        for clause in re.findall(r"group by(.*?)(?:\n\s*\)|\Z)", sql, re.S | re.I):
+            assert "restaurant_name" not in clause, model.name
+        assert "'restaurant_name'" not in sql, model.name
+        assert (ROOT / f"dbt_foody/foody_analytics/tests/assert_{model.stem}_grain.sql").exists()
+
+
+def test_missing_restaurant_names_are_filled_and_committed():
+    calls = []
+
+    class Cloud:
+        def cursor(self):
+            return self
+
+        def execute(self, sql, params):
+            calls.append((sql, params))
+
+        def commit(self):
+            calls.append("commit")
+
+    sales_automation.backfill_restaurant_names(Cloud(), "T", [("2642", "Quán A"), ("145", None)])
+    assert calls[0][1] == ("Quán A", "2642") and "IS NULL" in calls[0][0]
+    assert calls[1:] == ["commit"]
+
+
 def test_later_success_in_same_run_keeps_failure_visible(tmp_path, monkeypatch):
     monkeypatch.setattr("src.monitoring.cloud_pipeline.DIRECTORY", tmp_path)
     record_stage("snowflake_load", "FAILED", run_id="r1", error_category="Boom")
