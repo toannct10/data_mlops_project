@@ -21,6 +21,9 @@ def record_stage(stage, status, *, run_id=None, details=None, error_category=Non
         except (OSError, ValueError):
             pass
     now = datetime.now(UTC).isoformat()
+    # Sales and Review tasks share a stage; keep a failure visible for the whole run.
+    if run_id and prior.get("run_id") == run_id and prior.get("status") == "FAILED":
+        status, error_category = "FAILED", prior.get("error_category")
     value = {
         "stage": stage,
         "status": status,
@@ -45,6 +48,7 @@ def task_success(context):
         "publish_sales_events": "outbox_export",
         "ingest_sales_events": "snowflake_load",
         "dbt_sales_refresh": "dbt_build",
+        "dbt_review_refresh": "dbt_build",
     }
     task = context["task_instance"]
     result = task.xcom_pull(task_ids=task.task_id) or {}
@@ -78,6 +82,7 @@ def task_failure(context):
         "publish_sales_events": "outbox_export",
         "ingest_sales_events": "snowflake_load",
         "dbt_sales_refresh": "dbt_build",
+        "dbt_review_refresh": "dbt_build",
     }
     record_stage(
         mapping[context["task_instance"].task_id],

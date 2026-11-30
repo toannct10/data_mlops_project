@@ -14,6 +14,8 @@ from datetime import datetime
 from src.warehouse.loader import connection
 
 KINDS = ("ORDER_CREATED", "STATUS_CHANGED", "ORDER_DELIVERED", "ORDER_CANCELLED")
+SALES_MODELS = ("stg_orders", "mart_daily_sales", "mart_monthly_sales",
+                "mart_restaurant_performance", "mart_cross_analysis")
 
 
 def eligible_events(conn, event_ids=None):
@@ -108,18 +110,25 @@ def ingest_sales(event_ids):
     return {**result, "event_ids": event_ids, "groups": groups}
 
 
+def run_dbt(models, variables=None):
+    project = "/app/dbt_foody/foody_analytics"
+    venv = "/home/airflow/dbt-venv/bin/python"
+    python = os.getenv("FOODY_DBT_PYTHON") or (venv if os.path.exists(venv) else sys.executable)
+    args = [python, "-m", "scripts.run_restricted_dbt", "build", "--project-dir", project,
+            "--profiles-dir", project, "--target", "prod", "--select", *models]
+    if variables:
+        args += ["--vars", json.dumps(variables)]
+    return subprocess.run(args, capture_output=True, text=True, timeout=240, cwd="/app")
+
+
 def refresh_marts(batch):
     from src.ordering.snowflake_sync import _record
 
     if not batch["event_ids"]:
         return {"status": "IDLE", "returncode": 0}
-    project = "/app/dbt_foody/foody_analytics"
-    args = [sys.executable, "-m", "scripts.run_restricted_dbt", "build", "--project-dir", project,
-            "--profiles-dir", project, "--target", "prod", "--select",
-            "stg_orders", "mart_daily_sales", "mart_monthly_sales", "--vars",
-            json.dumps({"foody_live_sales_groups": batch["groups"]})]
-    result = subprocess.run(args, capture_output=True, text=True, timeout=240)
+    result = run_dbt(SALES_MODELS, {"foody_live_sales_groups": batch["groups"]})
     if result.returncode:
+        print(result.stdout[-4000:])
         raise RuntimeError("Scoped Sales dbt build failed; event receipts remain unacknowledged")
     with connection() as conn:
         eligible_events(conn, batch["event_ids"])

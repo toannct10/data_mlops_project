@@ -136,6 +136,10 @@ def models():
     return {"status": "PASS", "files_verified": len(manifest["files"])}
 
 
+def snowflake_configured():
+    return bool(os.getenv("SNOWFLAKE_PRIVATE_KEY_FILE") or os.getenv("SNOWFLAKE_PASSWORD"))
+
+
 def cloud_preflight():
     if os.getenv("FOODY_PORTABLE_MODE") != "cloud":
         return {"status": "DISABLED", "notice": "LOCAL DEMO — Cloud synchronization disabled."}
@@ -153,34 +157,49 @@ def cloud_preflight():
         raise PortableConfigurationError(
             "Isolated portable cloud resources required; accepted bucket/database are blocked"
         )
-    if _digest(os.getenv("SNOWFLAKE_ACCOUNT", "").strip().lower()) == BLOCKED_ACCOUNT_SHA256:
+    # The shared account needs an explicit opt-in; the original database stays blocked.
+    shared_allowed = os.getenv("PORTABLE_ALLOW_SHARED_ACCOUNT") == "true"
+    account = os.getenv("SNOWFLAKE_ACCOUNT", "").strip().lower()
+    if not shared_allowed and _digest(account) == BLOCKED_ACCOUNT_SHA256:
         raise PortableConfigurationError(
             "Accepted Snowflake account is blocked; use a separate non-production account because runtime role names are account-wide"
         )
     required = [
-        "AWS_ACCESS_KEY_ID",
-        "AWS_SECRET_ACCESS_KEY",
         "FOODY_S3_BUCKET",
         "SNOWFLAKE_ACCOUNT",
         "SNOWFLAKE_USER",
-        "SNOWFLAKE_PASSWORD",
         "SNOWFLAKE_DATABASE",
         "SNOWFLAKE_WAREHOUSE",
     ]
     missing = [key for key in required if not os.getenv(key)]
+    if not snowflake_configured():
+        missing.append("SNOWFLAKE_PRIVATE_KEY_FILE or SNOWFLAKE_PASSWORD")
     if missing:
         raise PortableConfigurationError("Missing private cloud settings: " + ", ".join(missing))
     import boto3
     import snowflake.connector
 
-    session = boto3.Session(region_name="ap-southeast-2")
+    from src.snowflake_auth import credentials
+
+    # Default credential chain: an IAM role, or access keys when they are set.
+    session = boto3.Session(region_name=os.getenv("AWS_REGION") or "ap-southeast-2")
     session.client("sts").get_caller_identity()
     session.client("s3").list_objects_v2(Bucket=bucket, Prefix=prefix + "/", MaxKeys=1)
-    for role in ("FOODY_PIPELINE", "FOODY_DBT", "FOODY_AI_READER"):
+    roles = {
+        kind: os.getenv(f"SNOWFLAKE_{kind}_ROLE") or default
+        for kind, default in (
+            ("PIPELINE", "FOODY_PIPELINE"),
+            ("DBT", "FOODY_DBT"),
+            ("AI", "FOODY_AI_READER"),
+        )
+    }
+    if not all(re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", r) for r in roles.values()):
+        raise PortableConfigurationError("Snowflake role names must be simple identifiers")
+    for role in roles.values():
         with snowflake.connector.connect(
             account=os.environ["SNOWFLAKE_ACCOUNT"],
             user=os.environ["SNOWFLAKE_USER"],
-            password=os.environ["SNOWFLAKE_PASSWORD"],
+            **credentials(),
             role=role,
             warehouse=os.environ["SNOWFLAKE_WAREHOUSE"],
             database=database,
@@ -193,10 +212,10 @@ def cloud_preflight():
             cursor.execute("SHOW GRANTS TO ROLE " + role)
             columns = [d[0].lower() for d in cursor.description]
             grants = [dict(zip(columns, r, strict=False)) for r in cursor.fetchall()]
-            if role == "FOODY_AI_READER":
+            if role == roles["AI"]:
                 if any(r.get("privilege") not in {"SELECT", "USAGE"} for r in grants):
                     raise PortableConfigurationError(
-                        "FOODY_AI_READER has unexpected write/owner privileges; owner review required"
+                        "The AI reader role has unexpected write/owner privileges; owner review required"
                     )
                 cursor.execute(
                     "SELECT COUNT(*) FROM " + database + ".STAGING.STG_ORDERS"
@@ -211,7 +230,7 @@ def cloud_preflight():
     return {
         "status": "PASS",
         "scope": "read-only STS, ListBucket, role connectivity; explicit prior PutObject permission attestation required",
-        "roles": ["FOODY_PIPELINE", "FOODY_DBT", "FOODY_AI_READER"],
+        "roles": list(roles.values()),
     }
 
 

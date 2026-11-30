@@ -6,7 +6,9 @@ foody_analytics:
       type: snowflake
       account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
       user: "{{ env_var('SNOWFLAKE_USER') }}"
-      password: "{{ env_var('SNOWFLAKE_PASSWORD') }}"
+      # Exactly one of the two is expected; the empty one is ignored by dbt.
+      password: "{{ env_var('SNOWFLAKE_PASSWORD', '') }}"
+      private_key_path: "{{ env_var('SNOWFLAKE_PRIVATE_KEY_FILE', '') }}"
 
       role: "{{ env_var('SNOWFLAKE_DBT_ROLE', 'FOODY_DBT') }}"
       warehouse: "{{ env_var('SNOWFLAKE_WAREHOUSE', 'FOODY_WH') }}"

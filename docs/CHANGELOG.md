@@ -1,5 +1,13 @@
 # Nhật ký thay đổi
 
+## 30/11/2026 — Giai đoạn 6, phần 1 (sửa pipeline, chưa kết nối cloud)
+
+- File mới: `src/snowflake_auth.py`, `sql/snowflake/portable_setup.sql`, `deploy/snowflake/prepare-setup.sh`, `tests/test_sync_pipeline.py`, `docs/SYNC.md`.
+- Sửa lỗi: ngưỡng Sales bằng 0 làm luồng đơn hàng lỗi; đánh giá bị chặn bởi nhánh đơn hàng; hai mart tổng hợp không được làm mới; đánh giá bị đánh dấu đã đồng bộ trước khi dbt chạy; lần thành công che lần lỗi trong nhật ký trạng thái; Airflow chạy dbt bản beta (nay dùng venv bản ổn định); warehouse bị đánh thức mỗi 2 phút khi không có dữ liệu.
+- Thêm: đăng nhập Snowflake bằng khóa; preflight dùng IAM Role, tên role cấu hình được, cho phép tài khoản dùng chung khi đặt cờ rõ ràng.
+- File sửa: `review_dags/` và `dags/foody_cloud_incremental.py`, `src/ordering/*_automation.py`, `src/monitoring/cloud_pipeline.py`, `src/portable/control.py`, `src/cloud_incremental.py`, `src/sales/cross_sql.py`, `profiles.yml`, `docker-compose.portable.yml`, `.env.example`.
+- Kiểm tra: 48 test đạt; DAG và `dbt parse` đạt trong image Airflow; luồng đặt, hủy, giao đơn và outbox đạt trên local.
+
 ## 30/11/2026 — Giai đoạn 5 (Prometheus và Grafana trên Kubernetes)
 
 - File mới: `deploy/k8s/monitoring/`, `deploy/prepare-manifests.sh`, `docs/MONITORING.md`.

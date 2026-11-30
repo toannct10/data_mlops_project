@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 
 from airflow import DAG
 from airflow.operators.python import PythonOperator
+from airflow.utils.trigger_rule import TriggerRule
 
 from src.cloud_incremental import (
     load_incremental_events,
@@ -87,7 +88,22 @@ def run_dbt_build():
     }
 
 
-def quality_gate():
+def refresh_reviews(ti):
+    from src.ordering.review_automation import refresh_marts
+
+    batch = ti.xcom_pull(task_ids="load_snowflake_incremental")
+    if not isinstance(batch, dict):
+        raise ValueError("Review ingestion did not complete")
+    return refresh_marts(batch)
+
+
+def quality_gate(ti):
+    if REVIEWS_ONLY:
+        tasks = ["publish_committed_events"] + (["publish_sales_events"] if SALES_ENABLED else [])
+        batches = [ti.xcom_pull(task_ids=task) or {} for task in tasks]
+        # Querying would resume the warehouse on every schedule tick.
+        if not any(batch.get("event_ids") for batch in batches):
+            return {"status": "IDLE"}
     return verify_cloud_quality()
 
 
@@ -108,7 +124,7 @@ with DAG(
     description=("Scoped public review outbox -> immutable S3 -> RAW/STAGING" if REVIEWS_ONLY else "S3 live events -> RAW -> dbt"),
     default_args=default_args,
     start_date=datetime(2026, 11, 22),
-    schedule=timedelta(minutes=2)
+    schedule=timedelta(seconds=max(60, int(os.getenv("FOODY_SYNC_INTERVAL_SECONDS", "120"))))
     if SCHEDULE_ENABLED
     else None,
     max_active_runs=1,
@@ -138,12 +154,27 @@ with DAG(
     )
 
     if REVIEWS_ONLY:
-        publish >> load_snowflake_incremental >> quality_gate_task
+        review_marts = PythonOperator(
+            task_id="dbt_review_refresh",
+            python_callable=refresh_reviews,
+            trigger_rule=TriggerRule.ALL_DONE,
+        )
+        publish >> load_snowflake_incremental >> review_marts >> quality_gate_task
+        # A failed upstream task must still fail the run.
+        publish >> quality_gate_task
+        load_snowflake_incremental >> quality_gate_task
         if SALES_ENABLED:
             sales_publish = PythonOperator(task_id="publish_sales_events", python_callable=publish_sales)
             sales_ingest = PythonOperator(task_id="ingest_sales_events", python_callable=ingest_sales)
             sales_marts = PythonOperator(task_id="dbt_sales_refresh", python_callable=refresh_sales)
             sales_publish >> sales_ingest >> sales_marts >> quality_gate_task
+            sales_publish >> quality_gate_task
+            sales_ingest >> quality_gate_task
+            # Reviews load after the orders they refer to, but a Sales failure must not
+            # block them: the parent-order check inside the loader still protects them.
+            load_snowflake_incremental.trigger_rule = TriggerRule.ALL_DONE
             sales_ingest >> load_snowflake_incremental
+            # One dbt run at a time: both branches rebuild the same summary tables.
+            sales_marts >> review_marts
     else:
         load_snowflake_incremental >> dbt_build >> quality_gate_task

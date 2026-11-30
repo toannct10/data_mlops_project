@@ -2,6 +2,8 @@ import json
 import os
 import re
 
+from src.snowflake_auth import credentials
+
 # No default bucket: cloud runs must name their own target explicitly.
 BUCKET = os.getenv("FOODY_S3_BUCKET", "")
 
@@ -30,7 +32,7 @@ def snowflake_connection():
     conn = snowflake.connector.connect(
         account=os.environ["SNOWFLAKE_ACCOUNT"],
         user=os.environ["SNOWFLAKE_USER"],
-        password=os.environ["SNOWFLAKE_PASSWORD"],
+        **credentials(),
         role=os.getenv("SNOWFLAKE_PIPELINE_ROLE", "FOODY_PIPELINE"),
         warehouse=os.getenv("SNOWFLAKE_WAREHOUSE", "FOODY_WH"),
         database=DATABASE,

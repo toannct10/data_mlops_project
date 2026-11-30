@@ -47,7 +47,6 @@ def ingest_reviews(event_ids):
         load_incremental_events,
         snowflake_connection,
     )
-    from src.ordering.snowflake_sync import _record
 
     if not event_ids:
         return {"status": "IDLE", "s3_events": 0}
@@ -79,7 +78,22 @@ def ingest_reviews(event_ids):
                 raise ValueError("Review ingestion audit missing")
     finally:
         cloud.close()
+    return {**result, "review_ids": [rid for _, rid, *_ in rows]}
+
+
+def refresh_marts(batch):
+    """Rebuild the review summaries, then acknowledge; a failure keeps events eligible."""
+    from src.ordering.sales_automation import run_dbt
+    from src.ordering.snowflake_sync import _record
+
+    ids = batch.get("review_ids") or []
+    if not ids:
+        return {"status": "IDLE", "returncode": 0}
+    result = run_dbt(("stg_reviews", "mart_restaurant_performance", "mart_cross_analysis"))
+    if result.returncode:
+        print(result.stdout[-4000:])
+        raise RuntimeError("Review dbt build failed; reviews remain unacknowledged")
     with connection() as conn:
-        for _, rid, *_ in rows:
-            _record(conn, "review", rid, "SYNCED")
-    return result
+        for review_id in ids:
+            _record(conn, "review", review_id, "SYNCED")
+    return {"status": "SUCCESS", "returncode": 0, "reviews": len(ids)}

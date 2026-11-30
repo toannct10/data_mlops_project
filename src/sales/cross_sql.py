@@ -59,11 +59,13 @@ def analytical_connection(backend):
     if backend == "snowflake":
         import snowflake.connector
 
+        from src.snowflake_auth import credentials
+
         role = os.getenv("SNOWFLAKE_AI_ROLE", "FOODY_AI_READER")
         conn = snowflake.connector.connect(
             account=os.environ["SNOWFLAKE_ACCOUNT"],
             user=os.environ["SNOWFLAKE_USER"],
-            password=os.environ["SNOWFLAKE_PASSWORD"],
+            **credentials(),
             role=role,
             warehouse=os.getenv("SNOWFLAKE_WAREHOUSE", "FOODY_WH"),
             database=os.getenv("SNOWFLAKE_DATABASE", "FOODY"),
