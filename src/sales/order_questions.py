@@ -11,6 +11,15 @@ def classify(question):
     q = plain(question)
     if re.search(r"review|danh gia|phan nan|chat luong|sentiment|tuong quan|so sanh|xu huong", q):
         return None
+    latest = re.search(r"gan day nhat|gan nhat|vua dat|moi nhat|latest|most recent", q)
+    # Rankings, comparisons, shares, conditions and multi-period questions are aggregates
+    # that the analytical answerers handle; a single number here would be wrong.
+    compound = re.search(
+        r"nhat|tang|giam|truoc|\bsau\b|\btop\b|\bquy\b|cao hon|thap hon|nhieu hon|it hon|so voi|phan tram|%"
+        r"|chiem|dong gop|ty le|loai bo|\bnhung\b|\btheo\b|thang nao|nha hang nao|quan nao|(?<!bao )(?:nhieu|it) don"
+        r"|thang \d{1,2}\D+thang \d{1,2}", q)
+    if compound and not latest:
+        return None
     if re.search(r"\bdon\b|\border\b", q) and re.search(
         r"gan day nhat|gan nhat|vua dat|moi nhat|latest|most recent", q
     ):
@@ -25,7 +34,9 @@ def classify(question):
         return "cancelled_orders"
     if re.search(r"don.*dang cho|don pending", q):
         return "pending_orders"
-    if re.search(r"bao nhieu don|so luong don|so don", q):
+    if re.search(r"bao nhieu don|so luong don|so don|tong cong.*don", q):
+        if re.search(r"giao thanh cong|hoan thanh|da giao|don giao|delivered", q):
+            return "delivered_orders"
         return "order_count"
     if re.search(r"doanh thu", q) and not re.search(r"nhat|tang|giam|theo|truoc|sau|top|quy", q):
         return "delivered_revenue"
@@ -48,9 +59,11 @@ def period(question, today, start=None, end=None):
         return date(int(year or today.year), int(month), int(first)), date(
             int(year or today.year), int(month), int(last)
         ) + timedelta(days=1)
-    month = re.search(r"thang\s+(\d{1,2})(?:\s+(?:nam\s+)?(20\d{2}))?", q)
+    month = re.search(r"thang\s+(\d{1,2})(?:\s*(?:/|nam)?\s*(20\d{2}))?", q)
     if month or "thang nay" in q:
         m, y = (int(month[1]), int(month[2] or today.year)) if month else (today.month, today.year)
+        if not 1 <= m <= 12:
+            raise ValueError("Tháng không hợp lệ: tháng phải từ 1 đến 12.")
         first = date(y, m, 1)
         return first, (first.replace(day=28) + timedelta(days=4)).replace(day=1)
     return (
@@ -87,8 +100,10 @@ def answer(conn, question, *, selected_id=None, start=None, end=None, today=None
             and len(prior.get("period_scope", [])) == 2
         ):
             first, last = period(question, today, *prior["period_scope"])
+    whole_system = bool(re.search(r"toan (bo )?(he thong|nen tang)|ca he thong|toan bo cac (quan|nha hang)", q))
     if (
         not ids
+        and not whole_system
         and selected_id
         and (not metric.startswith("latest") or re.search(r"quan nay|nha hang nay|don cua quan", q))
     ):
@@ -125,6 +140,7 @@ def answer(conn, question, *, selected_id=None, start=None, end=None, today=None
             "order_count": "COUNT(*)",
             "cancelled_orders": "COUNT(*) FILTER(WHERE UPPER(o.order_status)='CANCELLED')",
             "pending_orders": "COUNT(*) FILTER(WHERE UPPER(o.order_status)='PENDING')",
+            "delivered_orders": "COUNT(*) FILTER(WHERE UPPER(o.order_status)='DELIVERED')",
             "delivered_revenue": "SUM(COALESCE(o.total_amount,o.sales_amount)) FILTER(WHERE UPPER(o.order_status)='DELIVERED')",
             "average_order_value": "AVG(COALESCE(o.total_amount,o.sales_amount)) FILTER(WHERE UPPER(o.order_status)='DELIVERED')",
         }
@@ -169,13 +185,22 @@ def answer(conn, question, *, selected_id=None, start=None, end=None, today=None
             unit = "VND" if metric in {"delivered_revenue", "average_order_value"} else "đơn"
             value = f"{data[0]['value']:,.0f}".replace(",", ".")
             labels = {
-                "order_count": "Số đơn",
+                "order_count": "Tổng số đơn hàng",
+                "delivered_orders": "Số đơn giao thành công",
                 "cancelled_orders": "Đơn bị hủy",
                 "pending_orders": "Đơn đang chờ",
-                "delivered_revenue": "Doanh thu DELIVERED",
-                "average_order_value": "Giá trị trung bình đơn DELIVERED",
+                "delivered_revenue": "Doanh thu từ đơn giao thành công",
+                "average_order_value": "Giá trị trung bình mỗi đơn giao thành công",
             }
-            text = f"{labels[metric]} đã xác minh: {value} {unit}."
+            # Always say whose number this is and for which period.
+            who = ", ".join(
+                f"{r['restaurant_name']} (mã {r['restaurant_id']})" for r in names if str(r["restaurant_id"]) in ids
+            ) or "Toàn bộ hệ thống"
+            if first and last:
+                span = f"từ {first} đến {last - timedelta(days=1)}"
+            else:
+                span = "toàn bộ bản ghi đang lưu"
+            text = f"{who}, {span}: {labels[metric].lower()} là {value} {unit}."
     checked = datetime.now(UTC).isoformat()
     details = {
         "sql": sql if metric != "clarification" else None,

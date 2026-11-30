@@ -5,6 +5,7 @@ import math
 import os
 import time
 from contextlib import contextmanager, nullcontext
+from dataclasses import replace
 from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -18,6 +19,16 @@ from src.security.analytical_sql import parse_select, validate_analytical_sql
 class CrossSQLDraft(BaseModel):
     model_config = ConfigDict(extra="forbid")
     sql: str = Field(min_length=8, max_length=6000)
+
+
+# The generation grammar carries no length bounds: llama.cpp expands them into a very
+# large grammar that slows sampling badly. CrossSQLDraft still enforces them afterwards.
+SQL_GRAMMAR = {
+    "type": "object",
+    "properties": {"sql": {"type": "string"}},
+    "required": ["sql"],
+    "additionalProperties": False,
+}
 
 
 ORDER_COLUMNS = {
@@ -283,6 +294,15 @@ def _answer_sql(question, plan, backend, gateway_factory):
         reference = reference_query(plan, tables)
         safe_reference, _ = validate_analytical_sql(reference, schema, dialect=dialect)
         expected = execute(conn, safe_reference, dialect)
+        tied = False
+        if plan.ranking and plan.limit == 1 and plan.dimension in {"month", "restaurant"}:
+            wider, _ = validate_analytical_sql(
+                reference_query(replace(plan, limit=100), tables), schema, dialect=dialect
+            )
+            ranked = execute(conn, wider, dialect)
+            best = [r for r in ranked if r.get(plan.metric) == ranked[0].get(plan.metric)] if ranked else []
+            if len(best) > 1:
+                expected, safe_reference, tied = best, wider, True
         answer_rows = expected
         details = {
             "sql": safe_reference,
@@ -296,7 +316,8 @@ def _answer_sql(question, plan, backend, gateway_factory):
         if plan.metric.startswith("latest_"):
             details["execution_mode"] = "VERIFIED_SQL_LOOKUP"
         # Latest-record lookups need no model call.
-        if not plan.metric.startswith("latest_"):
+        # A one-row model query cannot express a tie; keep the verified rows.
+        if not plan.metric.startswith("latest_") and not tied:
             if gateway_factory is None:
                 from src.rag_v3.cli import selected_v3_gateway
 
@@ -333,7 +354,7 @@ def _answer_sql(question, plan, backend, gateway_factory):
                         raw, usage = gateway.generate(
                             system=system,
                             user=user,
-                            response_schema=CrossSQLDraft.model_json_schema(),
+                            response_schema=SQL_GRAMMAR,
                             prompt_version="cross_sql_v2",
                             max_new_tokens=500,
                             component="cross_analysis_text_to_sql",

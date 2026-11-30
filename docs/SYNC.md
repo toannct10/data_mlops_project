@@ -98,10 +98,20 @@ Tính từ lúc đơn đạt trạng thái cuối. Đo bằng cách hỏi mỗi 
 1. Image Airflow thiếu `prometheus_client`: không đẩy được sự kiện lên S3.
 2. Sự kiện đơn hàng không có tên nhà hàng; mart gộp theo khóa chứa cột `NULL` nên nhân bản dòng (bảng tháng đếm 46 thay vì 10). Mart nay gộp theo mã nhà hàng, tên được bổ sung từ PostgreSQL, thêm 4 test dbt chống trùng.
 
+## Hủy đơn ở các trạng thái khác (30/11/2026, trên EC2)
+
+| Kiểm tra | Kết quả |
+|---|---|
+| Hủy đơn đang chuẩn bị (`PREPARING`) | hủy được (HTTP 200) |
+| Hủy đơn đang giao (`DELIVERING`) | hủy được (HTTP 200) |
+| Hủy đơn đã giao (`DELIVERED`) | bị từ chối (HTTP 400) |
+| Hủy đơn đã hủy | bị từ chối (HTTP 400) |
+| Đồng bộ sự kiện | 11/11 sự kiện `SYNCED`, kiểm tra sau 130 giây |
+| Đối soát PostgreSQL và Snowflake | khớp: 14 đơn, 7 giao, 7 hủy, 1.183.000 đ; mart khớp; không trùng |
+
 ## Giới hạn
 
-- Lượt chạy bị lỗi vẫn thử lại các bước phía sau, kéo dài khoảng 13 phút và làm các lượt sau phải chờ.
+- Khi một bước thiếu kết quả của bước trước, task nay dừng ngay, không thử lại. Lỗi khác vẫn thử lại 2 lần.
 - Dữ liệu lịch sử không được nạp lên `FOODY_PORTABLE`; chỉ đơn mới từ web.
 - Cross Analysis vẫn đọc PostgreSQL (chưa bật backend Snowflake).
 - Trang System Monitor chưa hiển thị trạng thái đồng bộ cloud trên EC2 (giai đoạn 8).
-- Đơn hủy đã kiểm tra khi hủy lúc đơn đang chờ.

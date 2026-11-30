@@ -51,6 +51,7 @@ python -m pytest
 - [CI và image](docs/CI.md)
 - [Giám sát Prometheus và Grafana](docs/MONITORING.md)
 - [Đồng bộ Snowflake](docs/SYNC.md)
+- [Kiểm thử Sales AI và Cross Analysis](docs/AI_TESTING.md)
 - [Model và dữ liệu trên S3](docs/ARTIFACTS.md)
 - [Triển khai EC2, Kubernetes, Argo CD và cách bật tắt](docs/DEPLOY.md)
 - [Nhật ký thay đổi](docs/CHANGELOG.md)

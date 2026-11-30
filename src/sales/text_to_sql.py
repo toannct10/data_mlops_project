@@ -137,6 +137,15 @@ class SQLRejected(ValueError):
         super().__init__(category)
 
 
+def grammar_schema(schema):
+    """Drop length bounds from the generation grammar; the Pydantic model still checks them."""
+    if isinstance(schema, dict):
+        return {k: grammar_schema(v) for k, v in schema.items() if k not in ("minLength", "maxLength")}
+    if isinstance(schema, list):
+        return [grammar_schema(item) for item in schema]
+    return schema
+
+
 class SQLDraft(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -1349,7 +1358,7 @@ def answer_with_text_to_sql(
                         generated, telemetry = gateway.generate(
                             system=system,
                             user=user + repair,
-                            response_schema=SQLDraft.model_json_schema(),
+                            response_schema=grammar_schema(SQLDraft.model_json_schema()),
                             prompt_version="text_to_sql_v2",
                             max_new_tokens=256,
                             timeout_seconds=150,

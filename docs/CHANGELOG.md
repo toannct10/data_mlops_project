@@ -1,5 +1,19 @@
 # Nhật ký thay đổi
 
+## 30/11/2026 — Giai đoạn 7 (Cross Analysis và báo cáo kiểm thử)
+
+- File mới: `src/sales/complaints.py`, `scripts/ai_eval/`, `tests/test_question_routing.py`, `docs/AI_TESTING.md`, `docs/testing/Cross_Analysis_Test_Report.docx`.
+- File sửa: `compound.py`, `cross_hybrid.py`, `cross_router.py`, `cross_sql.py`, `order_questions.py`, `text_to_sql.py`, `verified_simple.py` (trong `src/sales/`).
+- Sửa lỗi: câu so sánh, xếp hạng, tỷ trọng bị trả bằng một con số; bỏ sót đồng hạng; câu "phàn nàn nhiều nhất" dựa trên vài đánh giá; đánh giá chỉ nói về hủy đơn bị tính là chê món ăn; so khớp chuỗi con; mất phạm vi ở câu nối tiếp; Qwen sinh JSON chậm do ràng buộc độ dài.
+- Model không đổi.
+- Kết quả: 50 câu gốc từ 60% lên 98% Pass; 15 câu diễn đạt lại từ 0% lên 60%. Bộ 50 câu đã dùng để sửa lỗi nên con số 98% lạc quan.
+
+## 30/11/2026 — Giai đoạn 6, phần 4 (dừng sớm và kiểm thử hủy đơn)
+
+- File sửa: `dags/` và `review_dags/foody_cloud_incremental.py`, `scripts/ci_check_dags.sh`.
+- Task thiếu kết quả của bước trước nay dừng ngay thay vì thử lại khoảng 13 phút.
+- Đã kiểm tra hủy đơn lúc đang chuẩn bị, đang giao, đã giao và đã hủy; đối soát khớp (xem `SYNC.md`).
+
 ## 30/11/2026 — Giai đoạn 6, phần 3 (kiểm thử thật và sửa mart)
 
 - File sửa: bốn model mart dbt, `src/ordering/sales_automation.py`, `deploy/host/enable-sync.sh`, `tests/test_sync_pipeline.py`; thêm 4 test dbt trong `dbt_foody/foody_analytics/tests/`.

@@ -1,0 +1,17 @@
+[
+ {"id": "S101", "turns": ["Cả hệ thống đã thu về bao nhiêu tiền từ các đơn giao thành công?"]},
+ {"id": "S102", "turns": ["Quán này có tất cả bao nhiêu đơn giao thành công?"]},
+ {"id": "S103", "turns": ["Nhà hàng 2642 bị hủy bao nhiêu đơn trong tháng 5/2026?"]},
+ {"id": "S104", "turns": ["So với tháng 4/2026, doanh thu tháng 5/2026 của nhà hàng 1803 tăng hay giảm bao nhiêu?"]},
+ {"id": "S105", "turns": ["Ba quán doanh thu lớn nhất đóng góp mấy phần trăm toàn hệ thống?"]},
+ {"id": "S106", "turns": ["Trong các tháng có từ 100 đơn trở lên, tháng nào quán này có tỷ lệ hủy cao nhất?"]},
+ {"id": "S107", "turns": ["Doanh thu tháng 0/2026 là bao nhiêu?"]},
+ {"id": "C101", "turns": ["Quán này hay bị khách chê điều gì nhất?"]},
+ {"id": "C102", "turns": ["AZ Tea bị phàn nàn nhiều nhất về khía cạnh nào?"]},
+ {"id": "C103", "turns": ["Khách có hay chê Chicken Plus đắt không?"]},
+ {"id": "C104", "turns": ["Tháng nào Starbucks nhận nhiều đánh giá xấu nhất?"]},
+ {"id": "C105", "turns": ["Chương trình khuyến mãi có làm khách đánh giá tốt hơn không?"]},
+ {"id": "C106", "turns": ["Doanh thu của AZ Tea tháng 6/2026 là bao nhiêu?", "Còn tháng đó nhà hàng ấy có bao nhiêu đánh giá tiêu cực?"]},
+ {"id": "C107", "turns": ["Nên làm gì để giảm phàn nàn về dịch vụ ở quán này?"]},
+ {"id": "C108", "turns": ["Có phải dịch vụ kém khiến doanh thu AZ Tea giảm trong tháng 6/2026 không?"]}
+]

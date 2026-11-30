@@ -183,6 +183,50 @@ def review_answer(conn, question, plan, ids, gateway_factory=None):
     return {"answer": text, "evidence": evidence, "mode": mode, "telemetry": telemetry}
 
 
+def _complaint_answer(conn, question, plan):
+    from src.sales import complaints
+
+    if complaints.intent(question) is None or re.search(r"doanh thu", plain_text(question)):
+        if plan.metric != "conditional_recommendation":
+            return None
+    ids = list(plan.restaurant_ids)
+    names = [r["restaurant_name"] for r in catalog(conn) if str(r["restaurant_id"]) in ids]
+    found = complaints.answer(
+        conn, question, ids=ids, start=plan.start_date, end=plan.end_date,
+        name=", ".join(names) or "Toàn hệ thống",
+    )
+    if found is None:
+        return None
+    text, evidence, rows = found
+    actual = replace(plan, route="review_sql", metric="complaint_summary", requires_sql=True,
+                     requires_retrieval=False)
+    return {
+        "status": "grounded",
+        "answer": text,
+        "answer_mode": "VERIFIED_SQL",
+        "analysis": {
+            "plan": actual.as_dict(),
+            "supporting_metrics": rows,
+            "review_evidence": evidence,
+            "review_generation_mode": "VERIFIED_COUNTS",
+        },
+        "sql_details": {"generated": False, "execution_mode": "VERIFIED_ANALYTICS_FALLBACK",
+                        "validation_status": "Fixed parameterized SELECT; read-only transaction"},
+        "conversation_state": {
+            "restaurant_scope": ids,
+            "period_scope": [plan.start_date, plan.end_date],
+            "analytics_route": "review_rag",
+            "previous_metrics": ["complaint_summary"],
+        },
+    }
+
+
+def plain_text(value):
+    from src.sales.semantic_plan import plain
+
+    return plain(value)
+
+
 def analyze_hybrid(conn, question, plan, *, gateway_factory=None):
     from src.monitoring.metrics import (
         CROSS_CHAT_DURATION,
@@ -407,7 +451,15 @@ def dispatch(
                 + result["explanation"]
             )
             review = None
-            if operation in {"causal_food", "rating_service"} and result["rows"]:
+            if operation == "causal_food" and result["rows"]:
+                from src.sales.complaints import causal_evidence
+
+                text, evidence = causal_evidence(
+                    conn, question, ids=ids, start=plan.start_date, end=plan.end_date
+                )
+                review = {"answer": text, "evidence": evidence, "mode": "VERIFIED_COUNTS"}
+                answer += "\n\n" + text
+            elif operation == "rating_service" and result["rows"]:
                 review = review_answer(
                     conn,
                     question,
@@ -443,6 +495,10 @@ def dispatch(
                     "previous_metrics": [operation],
                 },
             }
+    if not force_validation_failure:
+        counted = _complaint_answer(conn, question, plan)
+        if counted is not None:
+            return counted
     if plan.route == "legacy" or force_validation_failure:
         from src.sales.cross_chat import _analyze_verified_packet
 

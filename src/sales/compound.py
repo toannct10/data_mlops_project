@@ -38,7 +38,11 @@ def kind(question, module):
             return "restaurant_comparison"
         if "doanh thu cao" in q and negative and "top" in q:
             return "revenue_negative"
-        if "nguyen nhan" in q and "doanh thu" in q and "chat luong" in q:
+        if (
+            re.search(r"nguyen nhan|khien|lam cho", q)
+            and "doanh thu" in q
+            and re.search(r"chat luong|mon an|do an|dich vu|phuc vu|thai do", q)
+        ):
             return "causal_food"
         if "thang" in q and negative and "doanh thu" in q and re.search(r"nhieu.+nhat|xau nhat", q):
             return "worst_month_restaurant" if "nha hang nao" in q else "worst_month_revenue"
@@ -168,7 +172,7 @@ def run(conn, operation, *, ids, start=None, end=None, limit=5):
         data = top(combined, "delivered_revenue", limit if operation == "revenue_negative" else 100)
     elif operation == "causal_food":
         data = summarize(sales, "period")
-        explanation = "Không thể khẳng định chất lượng món ăn là nguyên nhân khiến doanh thu giảm. Dữ liệu quan sát và trích dẫn đánh giá không chứng minh quan hệ nhân quả; cần kiểm tra thêm giá, lượng đơn, khuyến mãi và các yếu tố khác."
+        explanation = "Không thể khẳng định phàn nàn của khách là nguyên nhân khiến doanh thu thay đổi. Dữ liệu quan sát và trích dẫn đánh giá không chứng minh quan hệ nhân quả; cần kiểm tra thêm giá, lượng đơn, khuyến mãi và các yếu tố khác."
         ordered = sorted(data, key=lambda r: r["period"])
         if len(ordered) == 2:
             change = ordered[1]["delivered_revenue"] - ordered[0]["delivered_revenue"]
@@ -261,17 +265,26 @@ def run(conn, operation, *, ids, start=None, end=None, limit=5):
         extra = {"comparison_periods": [str(p)[:7] for p in periods]}
         explanation = "Chỉ so sánh nhà hàng có dữ liệu ở cả hai tháng; tăng trưởng doanh thu được xếp theo chênh lệch tuyệt đối. Không chia cho doanh thu gốc bằng 0."
     elif operation.startswith("worst_month"):
-        worst = top(summarize(reviews, "period"), "negative_reviews", 1)[0]
-        period = worst["period"]
-        selected = [r for r in sales if r["period"] == period]
-        data = (
-            top(summarize(selected, "restaurant_id"), "delivered_revenue", 1)
-            if operation == "worst_month_restaurant"
-            else [{**worst, **summarize(selected)[0]}]
-        )
-        for row in data:
-            row["period"] = period
-        explanation = f"Xác định tháng {period.month}/{period.year} có {worst['negative_reviews']} đánh giá tiêu cực trước, rồi mới đối chiếu doanh thu đúng tháng đó."
+        monthly = summarize(reviews, "period")
+        most = max(r["negative_reviews"] for r in monthly)
+        tied = sorted((r for r in monthly if r["negative_reviews"] == most), key=lambda r: r["period"])
+        data = []
+        for worst in tied:
+            period = worst["period"]
+            selected = [r for r in sales if r["period"] == period]
+            if not selected:
+                continue
+            rows = (
+                top(summarize(selected, "restaurant_id"), "delivered_revenue", 1)
+                if operation == "worst_month_restaurant"
+                else [{**worst, **summarize(selected)[0]}]
+            )
+            for row in rows:
+                row["period"] = period
+            data += rows
+        months = ", ".join(f"{r['period'].month}/{r['period'].year}" for r in tied)
+        prefix = f"Có {len(tied)} tháng cùng đứng đầu: " if len(tied) > 1 else "Xác định tháng "
+        explanation = f"{prefix}{months} với {most} đánh giá tiêu cực, rồi mới đối chiếu doanh thu đúng tháng đó."
     elif operation == "sales_leader_sentiment":
         leader = top(summarize(sales, "restaurant_id"), "delivered_revenue", 1)[0]
         feedback = {r["restaurant_id"]: r for r in summarize(reviews, "restaurant_id")}
@@ -326,7 +339,24 @@ def run(conn, operation, *, ids, start=None, end=None, limit=5):
                     for facet in ["food_complaints", "service_complaints"]
                 }
             ]
-            explanation = "Đếm số đánh giá khác nhau có khía cạnh tiêu cực; một đánh giá có thể góp vào cả hai khía cạnh."
+            from src.sales.complaints import adjusted_counts
+
+            adjusted, _, removed = adjusted_counts(conn, ids, start or "1900-01-01", end or "2999-12-31")
+            food = next((r["reviews"] for r in adjusted if r["aspect"] == "FOOD#QUALITY"), 0)
+            service = data[0]["service_complaints"]
+            more = (
+                "chất lượng món ăn" if food > service else "thái độ phục vụ" if service > food else "hai vấn đề ngang nhau"
+            )
+            extra = {"food_complaints_without_cancellations": food, "cancellation_only_removed": removed}
+            explanation = (
+                f"Kết luận: bị chê nhiều hơn là {more}. Đếm số đánh giá khác nhau có khía cạnh tiêu cực; "
+                "một đánh giá có thể góp vào cả hai khía cạnh."
+            )
+            if removed:
+                explanation += (
+                    f" Số trên theo nhãn mô hình; sau khi loại các đánh giá chỉ nói về việc hủy đơn, "
+                    f"chê chất lượng món ăn còn {food}."
+                )
         else:
             service = {
                 r["restaurant_id"]: r["n"] for r in counts if r["facet"] == "service_complaints"

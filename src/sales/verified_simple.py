@@ -93,10 +93,17 @@ def answer(conn, restaurant_id, question, *, today):
         + order
         + " LIMIT %s"
     )
-    params.append(limit)
+    # For a single winner, read every group so that ties are not silently dropped.
+    keep_ties = bool(group) and limit == 1
+    params.append(1000 if keep_ties else limit)
     from src.sales.compound import execute
 
     data = execute(conn, sql, params)
+    tie_note = ""
+    if keep_ties and data:
+        data = [r for r in data if r[metric] == data[0][metric]]
+        if len(data) > 1:
+            tie_note = f" Có {len(data)} kết quả đồng hạng."
     name = (
         conn.execute(
             "SELECT MAX(restaurant_name) FROM ai_cross.orders WHERE restaurant_id=%s",
@@ -122,6 +129,7 @@ def answer(conn, restaurant_id, question, *, today):
         if metric == "cancellation_rate"
         else {metric},
     )
+    answer += tie_note
     if end and end > today:
         answer += " Có bản ghi mang ngày sau hôm nay trong bộ dữ liệu; tổng này mô tả dữ liệu đang lưu, không phải dự báo doanh thu tương lai."
     return {

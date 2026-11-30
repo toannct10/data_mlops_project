@@ -65,7 +65,7 @@ def route_cross(
     reviews = bool(
         re.search(r"review|danh gia|rating|phan nan|khach hang|complain|feedback|sentiment", q)
     )
-    sales = bool(re.search(r"doanh thu|revenue|sales|don hang|orders?|cancell|huy|aov", q))
+    sales = bool(re.search(r"doanh thu|revenue|sales|don hang|orders?|cancell|\bhuy\b|aov", q))
     negative = bool(re.search(r"tieu cuc|review xau|danh gia xau|negative", q))
     ranking = bool(
         re.search(r"nhieu.+nhat|cao.+nhat|lon.+nhat|most |highest|greatest|top\s*\d+", q)
@@ -131,9 +131,9 @@ def route_cross(
         metric = "negative_review_rate"
     elif "tich cuc" in q:
         metric = "positive_review_count"
-    if "rating" in q or "diem" in q or "trung binh" in q and reviews:
+    if "rating" in q or re.search(r"(?<!thoi )\bdiem\b", q) or "trung binh" in q and reviews:
         metric = "average_rating_10"
-    if "huy" in q or "cancel" in q:
+    if re.search(r"\bhuy\b|cancel", q):
         metric = "cancellation_rate"
     if "aov" in q or "average order value" in q:
         metric = "average_order_value"
@@ -175,6 +175,7 @@ def route_cross(
         )
         or follow
         and not state.get("analytics_route")
+        and not (sales or reviews)
     )
     if not (sales or reviews or latest) and not (re.search(r"so sanh|compare", q) and len(ids) > 1):
         legacy = True
