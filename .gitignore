@@ -48,12 +48,6 @@ dbt_packages/
 /SHA256SUMS.txt
 /RELEASE_MANIFEST.json
 
-# Local assistant and editor files
-CLAUDE.md
-CLAUDE.local.md
-.claude/
+# Editor files
 .vscode/
 .idea/
-
-# Project notes kept on the owner's machine only
-/docs/
