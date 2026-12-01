@@ -46,6 +46,15 @@ pip install --extra-index-url https://download.pytorch.org/whl/cpu \
 python -m pytest
 ```
 
+## Nguồn dữ liệu và mô hình
+
+| Nội dung | Nguồn |
+|---|---|
+| ABSA/review | [ds4v/absa-vlsp-2018](https://github.com/ds4v/absa-vlsp-2018) |
+| Tin tức đối chứng | [vanhai123/vietnamese-news-dataset](https://huggingface.co/datasets/vanhai123/vietnamese-news-dataset): file `news_dataset.csv`, cột `content` và `label` |
+| PhoBERT | [vinai/phobert-base-v2](https://huggingface.co/vinai/phobert-base-v2) |
+| Điều kiện sử dụng dữ liệu VLSP | [vlsp.org.vn/resources-vlsp2018](https://vlsp.org.vn/resources-vlsp2018) |
+
 ## Tài liệu
 
 - [Bộ 50 câu hỏi kiểm thử AI](ALL_50_AI_QUESTIONS.md) và [các câu từng trả lời sai](AI_FAILED_QUESTIONS.md) (kết quả của lần chạy trước, chưa được kiểm chứng lại)
