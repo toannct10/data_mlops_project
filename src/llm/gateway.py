@@ -169,6 +169,7 @@ class LLMGateway:
         temperature=0,
         retries=0,
         timeout_seconds=120,
+        cache_prompt=False,
     ):
         start = perf_counter()
         usage = {}
@@ -191,7 +192,7 @@ class LLMGateway:
                 "seed": 42,
                 "max_tokens": max_new_tokens,
                 "stream": False,
-                "cache_prompt": False,
+                "cache_prompt": cache_prompt,
             }
             if response_schema is not None:
                 payload["response_format"] = {"type": "json_schema", "schema": response_schema}

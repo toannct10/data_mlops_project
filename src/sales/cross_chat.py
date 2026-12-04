@@ -457,8 +457,9 @@ def analyze_chat(
     force_validation_failure=False,
 ):
     from src.sales.cross_hybrid import dispatch
+    from src.sales.verification import attach
 
-    return dispatch(
+    result = dispatch(
         conn,
         question,
         selected_id=selected_id,
@@ -468,6 +469,7 @@ def analyze_chat(
         gateway_factory=gateway_factory,
         force_validation_failure=force_validation_failure,
     )
+    return attach(result)
 
 
 def _analyze_verified_packet(

@@ -9,7 +9,8 @@ REFUSAL = "Xin lỗi chúng tôi không thể trả lời câu hỏi này."
 
 # Matched against text without diacritics, on whole words.
 SUBJECTS = re.compile(
-    r"\b(?:doanh thu|doanh so|kinh doanh|buon ban|ban chay|ban duoc|loi nhuan|thu nhap"
+    r"\b(?:doanh thu|doanh so|kinh doanh|buon ban|ban chay|ban duoc|ban hang|lam an|thu ve|thu duoc|kiem duoc"
+    r"|loi nhuan|thu nhap|tiem(?! nang| an| chung)|hot bac|e am|ghe mua|tien chay|tien ban"
     r"|don hang|don|huy|hoan tien|aov"
     r"|danh gia|nhan xet|binh luan|review|feedback|phan hoi|phan nan|than phien|che|khen|hai long"
     r"|rating|so sao|tich cuc|tieu cuc"

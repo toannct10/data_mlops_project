@@ -358,9 +358,12 @@ def dispatch(
     gateway_factory=None,
     force_validation_failure=False,
 ):
-    from src.sales import cross_chat
+    from src.sales import complaints, cross_chat, structured
+    from src.sales.compound import kind
     from src.sales.order_questions import answer as answer_order_question
+    from src.sales.order_questions import classify
     from src.sales.scope_guard import REFUSAL, in_scope
+    from src.sales.semantic_plan import plain
 
     if not in_scope(question, cross_chat.catalog(conn), state):
         # Answer at once: no query, retrieval or model time for an unrelated question.
@@ -372,9 +375,22 @@ def dispatch(
             "conversation_state": state or {},
         }
 
-    verified_order = answer_order_question(conn, question, selected_id=selected_id, start=start, end=end, state=state)
-    if verified_order is not None:
-        return verified_order
+    q = plain(question)
+    # Record lookups keep their own answerer; figures go through the structured request.
+    if classify(question) in {"latest_order", "latest_delivered_order", "order_list", "clarification"}:
+        verified_order = answer_order_question(conn, question, selected_id=selected_id, start=start, end=end, state=state)
+        if verified_order is not None:
+            return verified_order
+
+    scope = {"selected_id": selected_id, "start": start, "end": end, "state": state, "today": vietnam_today()}
+    special = bool(
+        force_validation_failure or kind(question, "cross") or complaints.intent(question)
+        or re.search(r"chung minh chac chan|nguyen nhan duy nhat|neu mot nha hang", q)
+    )
+    if not special:
+        direct = structured.fast(question, cross_chat.catalog(conn), **scope)
+        if direct is not None:
+            return direct
 
     plan = route_cross(
         question,
@@ -385,13 +401,11 @@ def dispatch(
         state=state,
         today=vietnam_today(),
     )
-    from src.sales.compound import kind, present, run
-    from src.sales.semantic_plan import plain
+    from src.sales.compound import present, run
     from src.sales.vietnamese import (  # Compatibility export; preserve the original module namespace.
         clean as clean,
     )
 
-    q = plain(question)
     if re.search(r"chung minh chac chan|nguyen nhan duy nhat", q):
         return {
             "status": "unsupported_causation",
@@ -505,6 +519,11 @@ def dispatch(
         counted = _complaint_answer(conn, question, plan)
         if counted is not None:
             return counted
+    if not force_validation_failure and plan.metric not in {"conditional_recommendation", "latest_review", "latest_order"}:
+        # Everything numeric that the rules did not fully understand: read it, or ask.
+        understood = structured.interpret(question, cross_chat.catalog(conn), gateway_factory=gateway_factory, **scope)
+        if understood is not None:
+            return understood
     if plan.route == "legacy" or force_validation_failure:
         from src.sales.cross_chat import _analyze_verified_packet
 
@@ -518,16 +537,6 @@ def dispatch(
             gateway_factory=gateway_factory,
             force_validation_failure=force_validation_failure,
         )
-    if plan.metric == "sales_negative_reviews" and re.search(
-        r"tich cuc|review tot|danh gia tot|thang nao|theo thang|moi thang|cac thang", q
-    ):
-        return {
-            "status": "unsupported_question",
-            "answer": "Chưa hỗ trợ cách hỏi này khi kết hợp doanh thu và đánh giá. Hãy hỏi rõ hơn, ví dụ: "
-            "“Tháng nào có nhiều đánh giá tích cực nhất và doanh thu bao nhiêu?”",
-            "analysis": {"plan": plan.as_dict(), "supporting_metrics": [], "review_evidence": []},
-            "answer_mode": "CLARIFICATION",
-        }
     result = analyze_hybrid(conn, question, plan, gateway_factory=gateway_factory)
     if plan.metric == "conditional_recommendation":
         result["answer"] += (

@@ -82,6 +82,33 @@ def render_cross_chat(restaurant_id, start, end):
                 )
 
 
+def show_sql(details):
+    """The statement that checks the figures, ready to paste into a SQL client."""
+    if not details:
+        return
+    verify = details.get("verify") or {}
+    statement = verify.get("postgres") or details.get("sql")
+    if not statement:
+        return
+    with st.expander("SQL kiểm chứng"):
+        if verify.get("checked"):
+            if verify["matched"] == verify["checked"]:
+                st.success(
+                    f"Đã chạy lại câu SQL này bằng tài khoản chỉ đọc: khớp {verify['matched']}/{verify['checked']} số liệu.")
+            else:
+                st.warning(
+                    f"Câu SQL kiểm chứng chỉ khớp {verify['matched']}/{verify['checked']} số liệu; hãy đối chiếu trước khi dùng.")
+        elif details.get("execution_mode") == "STRUCTURED_REQUEST":
+            st.caption(str(details.get("validation_status", "")))
+        st.markdown("**PostgreSQL** (nguồn web đang dùng)")
+        st.code(statement, language="sql")
+        if verify.get("snowflake"):
+            st.markdown("**Snowflake** (chỉ khớp với dữ liệu đã được đồng bộ lên kho)")
+            st.code(verify["snowflake"], language="sql")
+        if verify.get("note"):
+            st.caption(verify["note"])
+
+
 def show_evidence(result):
     """Answer paths attach different details; show what is present and never fail on the rest."""
     if analysis := result.get("analysis"):
@@ -118,18 +145,9 @@ def show_evidence(result):
                 st.caption("Data freshness: " + str(freshness["data_timestamps"]))
             if freshness.get("review_source"):
                 st.caption(freshness["review_source"])
-        details = result.get("sql_details")
-        if details and details.get("sql"):
-            with st.expander(
-                "Generated SQL" if details.get("generated") else "Executed verified SQL"
-            ):
-                st.code(details["sql"], language="sql")
-                st.caption(
-                    " · ".join(
-                        str(details[name]) for name in ("backend", "execution_mode") if details.get(name)
-                    )
-                )
+        show_sql(result.get("sql_details"))
         return
+    show_sql(result.get("sql_details"))
     packet = result.get("evidence_packet")
     if not packet:
         return

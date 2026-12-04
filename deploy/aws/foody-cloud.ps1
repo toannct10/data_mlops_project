@@ -10,10 +10,11 @@ Manage the Foody EC2 demo from Windows.
   .\deploy\aws\foody-cloud.ps1 credentials  # prints web password and operator token
   .\deploy\aws\foody-cloud.ps1 argocd       # Argo CD UI through an SSH tunnel
   .\deploy\aws\foody-cloud.ps1 monitoring   # Grafana and Prometheus through an SSH tunnel
+  .\deploy\aws\foody-cloud.ps1 database     # read-only PostgreSQL through an SSH tunnel, to check answers
   .\deploy\aws\foody-cloud.ps1 sync -Bucket <name> -SnowflakeAccount <org-account>   # enable Snowflake sync
   .\deploy\aws\foody-cloud.ps1 ssh
 #>
-param([Parameter(Mandatory)][ValidateSet('create','deploy','start','stop','status','credentials','argocd','monitoring','sync','ssh')][string]$Action,
+param([Parameter(Mandatory)][ValidateSet('create','deploy','start','stop','status','credentials','argocd','monitoring','database','sync','ssh')][string]$Action,
       [string]$Bucket,
       [string]$SnowflakeAccount)
 Set-StrictMode -Version Latest
@@ -240,6 +241,15 @@ try {
             Write-Host 'Press Ctrl+C to close the tunnel.'
             $sshArgs = Get-SshArgs
             & ssh -t -L 3300:127.0.0.1:3300 -L 9390:127.0.0.1:9390 @sshArgs "sudo bash -c 'export KUBECONFIG=/root/.kube/config; kubectl -n foody port-forward svc/prometheus 9390:9090 & kubectl -n foody port-forward svc/grafana 3300:3000; kill %1'"
+        }
+        'database' {
+            $null = Get-Instance; Update-SshRule
+            Write-Host 'Password of the read-only user foody_ai_readonly:'
+            Invoke-Remote "sudo grep '^AI_PASSWORD=' /opt/foody/secrets.env | cut -d= -f2"
+            Write-Host 'PostgreSQL: host localhost, port 5434, database foody, user foody_ai_readonly'
+            Write-Host 'Keep this window open. Press Ctrl+C to close the tunnel.'
+            $sshArgs = Get-SshArgs
+            & ssh -t -L 5434:127.0.0.1:5434 @sshArgs 'sudo kubectl --kubeconfig /root/.kube/config -n foody port-forward svc/postgres 5434:5432'
         }
         'sync' { Enable-Sync }
         'ssh' { $null = Get-Instance; Update-SshRule; $sshArgs = Get-SshArgs; & ssh @sshArgs }
