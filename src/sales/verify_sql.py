@@ -8,7 +8,9 @@ after the two table names are swapped.
 
 import os
 import re
+from datetime import timedelta
 
+from src.sales.periods import Period, month_end
 from src.sales.request_parser import ORDER_METRICS
 
 TABLES = {"orders": "ai_cross.orders", "reviews": "ai_cross.reviews"}
@@ -71,6 +73,61 @@ def domain(metric):
     return "orders" if metric in ORDER_METRICS else "reviews"
 
 
+def result_name(request, metric):
+    """Column holding the answer for ``metric``."""
+    return f"average_{metric}" if request.average else metric
+
+
+def units_in(period, unit):
+    """Calendar days, months or quarters touched by ``period``."""
+    if unit == "day":
+        return (period.end - period.start).days + 1
+    months = 1 if unit == "month" else 3
+    first, last = ((day.year * 12 + day.month - 1) // months for day in (period.start, period.end))
+    return last - first + 1
+
+
+def segments(request):
+    """Periods cut along the listed time unit, so each row is divided by its own length."""
+    size = {"month": 1, "restaurant_month": 1, "quarter": 3}.get(request.group)
+    if not size:
+        return list(request.periods)
+    cut = []
+    for period in request.periods:
+        first = period.start
+        while first <= period.end:
+            last_month = (first.month - 1) // size * size + size
+            last = min(month_end(first.year, last_month), period.end)
+            cut.append(Period(first, last))
+            first = last + timedelta(days=1)
+    return cut
+
+
+def unit_count(request, unit):
+    """Number of ``unit`` in a result that covers all requested periods together."""
+    return sum(units_in(p, unit) for p in request.periods)
+
+
+def divisor(request, field):
+    """SQL for the number each total is divided by."""
+    parts = []
+    separate = request.calculation == "compare" and len(request.periods) > 1
+    for unit in request.average:
+        if unit == "restaurant":
+            parts.append("COUNT(DISTINCT restaurant_id)")
+            continue
+        pieces = segments(request)
+        if separate or request.group in ("month", "quarter", "restaurant_month"):
+            cases = " ".join(
+                f"WHEN {field} BETWEEN DATE '{p.start}' AND DATE '{p.end}' THEN {units_in(p, unit)}" for p in pieces)
+            parts.append(f"MAX(CASE {cases} END)")
+        elif request.group == "day":
+            parts.append("1")
+        else:
+            parts.append(str(unit_count(request, unit)))
+    return " * ".join(parts)
+
+
 def columns(metrics):
     wanted = []
     for metric in metrics:
@@ -125,6 +182,10 @@ def _block(request, name, metrics, ids):
         if alias == "restaurant_id":
             select.append("MAX(restaurant_name) AS restaurant_name")
     select += [f"{EXPRESSIONS[m]} AS {m}" for m in metrics]
+    if request.average:
+        by = divisor(request, field)
+        select += [f"{EXPRESSIONS[m]} * 1.0 / NULLIF({by}, 0) AS {result_name(request, m)}" for m in metrics]
+        select.append(f"{by} AS average_divisor")
     select.append(f"COUNT(*) AS {name[:-1]}_records")
     where = [date_filter(field, request.periods)]
     if restaurant_filter(ids):
@@ -147,8 +208,8 @@ def _block(request, name, metrics, ids):
 def build(request):
     """Return the statement answering ``request``."""
     metrics = columns(request.metrics)
-    first = request.metrics[0]
-    names = list(dict.fromkeys([domain(first)] + [domain(m) for m in metrics]))
+    first = result_name(request, request.metrics[0])
+    names = list(dict.fromkeys([domain(request.metrics[0])] + [domain(m) for m in metrics]))
     if request.threshold and domain(request.threshold[0]) not in names:
         names.append(domain(request.threshold[0]))
     share = request.calculation == "share"
@@ -168,6 +229,11 @@ def build(request):
             select.append(f"COALESCE({source}.{metric}, 0) AS {metric}")
         else:
             select.append(f"{source}.{metric}")
+        if request.average:
+            average = result_name(request, metric)
+            select.append(f"{source}.{average}" if source == main else f"COALESCE({source}.{average}, 0) AS {average}")
+    if request.average:
+        select.append(f"{main}.average_divisor")
     select.append(f"{main}.{names[0][:-1]}_records AS matched_records")
     source = main
     for other in names[1:]:

@@ -52,6 +52,7 @@ LEXICON = [
     ("gross_value", rf"(?:tong )?gia tri (?:danh nghia|(?:cua )?(?:tat ca|moi) (?:cac )?{ORDER})"),
     ("average_order_value",
      rf"gia tri trung binh(?: cua)?(?: moi| mot| tren)?(?: {ORDER})?(?: giao thanh cong)?"
+     rf"|(?:doanh thu|doanh so) trung binh(?: tren| cua)?(?: moi| mot| 1)? {ORDER}"
      rf"|trung binh (?:moi|mot) {ORDER}(?: gia tri| bao nhieu tien| la bao nhieu tien)?"
      rf"|gia tri {ORDER} trung binh|{ORDER} trung binh(?: bao nhieu tien| gia tri)?|\baov\b"
      rf"|(?:moi|mot) {ORDER} (?:trung binh )?(?:bao nhieu tien|gia bao nhieu)"),
@@ -94,6 +95,19 @@ QUALITATIVE = re.compile(
     r"|chat luong|mon an|do an|thuc an|do uong|dich vu|phuc vu|thai do|nhan vien|giao hang cham|gia ca|ve gia\b|dat qua|dat tien"
     r"|chu yeu|tuong quan|moi quan he|anh huong|xu huong|giong nhau"
 )
+# "Trung binh" about a single order or a score is a figure of its own, not a total divided by time.
+PER_ORDER = re.compile(
+    r"\bgia tri\b.*\btrung binh\b|\btrung binh\b.*\bgia tri\b|\baov\b"
+    r"|\btrung binh (?:tren |cua )?(?:moi |mot |1 )?don\b|\b(?:moi|mot|1|tren) don(?: hang)?\b.*\btrung binh\b"
+    r"|\bdon(?: hang)? trung binh (?:bao nhieu tien|gia)"
+)
+SCORE = re.compile(r"\bdiem\b|\brating\b|\bsao\b|\bty le\b|\bti le\b|(?<!so )(?<!luong )(?<!luot )\bdanh gia trung binh\b")
+UNITS = {"ngay": "day", "thang": "month", "quy": "quarter", "nha hang": "restaurant", "quan": "restaurant"}
+UNIT = r"(ngay|thang|quy|nha hang|quan)\b(?!\s*(?:\d|nay\b|truoc\b|do\b|ay\b|nao\b|qua\b|gan\b))"
+PER_UNIT = (
+    rf"(?<!theo )\b(?:moi|mot|1|(?<!nha )hang) {UNIT}",
+    rf"\btrung binh (?:theo |tren |cua )?(?:cac |nhung )?(?:moi |mot |1 |tung |hang )?{UNIT}",
+)
 LATEST = re.compile(r"moi nhat|gan nhat|gan day nhat|vua dat|latest|most recent")
 
 FILLER = set(
@@ -119,6 +133,8 @@ class Request:
     explicit_restaurants: bool = False
     assumed_year: int | None = None
     default_period: bool = False
+    average: tuple = ()  # units the totals are divided by: day, month, quarter, restaurant
+    wants_average: bool = False  # "trung binh" asked without naming the unit
 
 
 @dataclass
@@ -141,6 +157,15 @@ def problem(request):
     """Why a request cannot be executed as it stands, or None."""
     if not request.metrics:
         return "chưa rõ bạn muốn xem chỉ số nào"
+    if request.average:
+        if any(m not in ADDITIVE for m in request.metrics):
+            return "chỉ tính được trung bình theo thời gian hoặc nhà hàng cho số lượng và doanh thu"
+        finer = {"month": ("day",), "quarter": ("day", "month"), "restaurant_month": ("day",), "day": ()}
+        times = [u for u in request.average if u != "restaurant"]
+        if request.group in finer and any(u not in finer[request.group] for u in times):
+            return "đơn vị tính trung bình phải nhỏ hơn đơn vị đang liệt kê"
+        if "restaurant" in request.average and request.group in ("restaurant", "restaurant_month"):
+            return "chưa rõ bạn muốn xem từng nhà hàng hay trung bình của các nhà hàng"
     if request.calculation == "compare" and len(request.periods) < 2 and len(request.restaurant_ids) < 2:
         return "chưa rõ hai mốc thời gian hoặc hai nhà hàng cần so sánh"
     if request.order != "none" and request.group == "none":
@@ -163,6 +188,27 @@ def _consume(text, pattern):
             break
         text, matched = _blank(text, match), True
     return text, matched
+
+
+def _average(text):
+    """Take "trung binh moi thang" out of the text; return (text, units, asked)."""
+    if not re.search(r"\btrung binh\b", text) or PER_ORDER.search(text) or SCORE.search(text):
+        return text, (), False
+    units = []
+    for pattern in PER_UNIT:
+        while match := re.search(pattern, text):
+            units.append(UNITS[match.group(1)])
+            text = _blank(text, match)
+    text, _ = _consume(text, r"\btrung binh\b")
+    return text, tuple(dict.fromkeys(units)), True
+
+
+def default_unit(request):
+    """The unit meant by a bare "trung binh": months over a long range, days inside a month."""
+    if request.group == "restaurant":
+        return "month"
+    longest = max((p.end - p.start).days + 1 for p in request.periods)
+    return "month" if longest > 31 and request.group == "none" else "day"
 
 
 def _restaurants(question, text, catalog):
@@ -218,6 +264,21 @@ def _metrics(text):
     return found, text
 
 
+def settle_average(request):
+    """Decide what a "trung binh" request divides by, once the metrics are known."""
+    if not request.wants_average or not request.metrics:
+        return request
+    if any(m not in ADDITIVE for m in request.metrics):
+        # A ratio or a score cannot be divided by time; naming a unit then means listing by it.
+        unit = next((u for u in request.average if u != "restaurant"), None)
+        if unit and request.group == "none":
+            request.group = unit
+        request.average = ()
+    elif not request.average:
+        request.average = (default_unit(request),)
+    return request
+
+
 def parse(question, catalog, *, selected_id=None, start=None, end=None, today, state=None):
     from datetime import date
 
@@ -226,6 +287,7 @@ def parse(question, catalog, *, selected_id=None, start=None, end=None, today, s
     text = re.sub(r"[?!.\"“”'():;]+", " ", text)
     text = re.sub(r"\s+", " ", text).strip()
     text = re.sub(r"\btiem\b(?! nang| an)", "quan", text)
+    text = re.sub(r"\b(?:trunh|trun|trug|trugn|tring|trung) (?:binh|bin|bnh)\b|\bbinh quan\b|\btb\b", "trung binh", text)
     request = Request()
     request.follow_up = bool(
         re.match(r"(?:the )?con\b|vay\b|the thi\b|and\b", text)
@@ -247,6 +309,9 @@ def parse(question, catalog, *, selected_id=None, start=None, end=None, today, s
     request.explicit_restaurants = bool(ids or demo)
     if demo:
         ids = ids or [str(r["restaurant_id"]) for r in catalog if r.get("is_live_demo")]
+
+    text, units, averaging = _average(text)
+    request.average, request.wants_average = units, averaging
 
     default_year = None
     if start and end and str(start)[:4] == str(end)[:4]:
@@ -352,12 +417,12 @@ def parse(question, catalog, *, selected_id=None, start=None, end=None, today, s
     saved = str(state.get("previous_intent", "")).split(":")
     reranking = (
         request.follow_up and not that_one and state.get("analytics_dimension") == "restaurant"
-        and saved[0] == "structured" and len(saved) == 4 and saved[1] != "none"
+        and saved[0] == "structured" and len(saved) >= 4 and saved[1] != "none"
     )
     if request.follow_up:
         if not request.metrics and previous_metrics:
             request.metrics = previous_metrics
-            if saved[0] == "structured" and len(saved) == 4:
+            if saved[0] == "structured" and len(saved) >= 4:
                 request.order = saved[1] if request.order == "none" else request.order
                 request.calculation = saved[2] if request.calculation == "value" else request.calculation
                 request.limit = request.limit or (int(saved[3]) if saved[3].isdigit() else None)
@@ -383,6 +448,9 @@ def parse(question, catalog, *, selected_id=None, start=None, end=None, today, s
         request.periods, request.default_period = [Period(first, last)], True
     if request.calculation == "compare" and len(request.periods) > 1:
         request.periods = sorted(request.periods, key=lambda p: p.start)
+    if request.follow_up and not request.wants_average and len(saved) == 5 and saved[4] and not positions:
+        request.average, request.wants_average = tuple(saved[4].split("+")), True
+    settle_average(request)
 
     text = re.sub(r"\b(?:co |phai |dung )?khong\s*$|\bhay khong\b|\bco\b(.*?)\bkhong\b", r"\1", text.strip())
     unknown = [t for t in re.findall(r"[a-z0-9%]+", text) if t not in FILLER]

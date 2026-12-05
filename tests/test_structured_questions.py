@@ -3,6 +3,7 @@
 from datetime import date
 
 import pytest
+import sqlglot
 
 from src.sales import structured, verify_sql
 from src.sales.periods import Period, parse_periods
@@ -242,3 +243,57 @@ def test_that_restaurant_means_the_winner_but_a_new_period_ranks_again():
     again = read("Còn tháng 6/2026?", state=state).request
     assert (again.restaurant_ids, again.group, again.order, again.metrics) == (
         [], "restaurant", "highest", ["cancelled_orders"])
+
+
+@pytest.mark.parametrize(
+    "question, metric, group, units",
+    [
+        ("doanh thu trunh bình mỗi tháng năm 2026", "delivered_revenue", "none", ("month",)),
+        ("doanh thu trung bình năm 2026", "delivered_revenue", "none", ("month",)),
+        ("doanh thu trung bình tháng 5/2026", "delivered_revenue", "none", ("day",)),
+        ("số đơn hàng trung bình mỗi ngày trong quý 2/2026", "total_orders", "none", ("day",)),
+        ("doanh thu trung bình mỗi nhà hàng quý 2/2026", "delivered_revenue", "none", ("restaurant",)),
+        ("doanh thu bình quân mỗi tháng của từng nhà hàng năm 2026", "delivered_revenue", "restaurant", ("month",)),
+        ("doanh thu trung bình mỗi ngày theo từng tháng năm 2026", "delivered_revenue", "month", ("day",)),
+        ("doanh thu trung bình mỗi đơn tháng 5/2026", "average_order_value", "none", ()),
+        ("giá trị đơn trung bình mỗi tháng năm 2026", "average_order_value", "month", ()),
+        ("điểm đánh giá trung bình mỗi tháng năm 2026", "average_rating_10", "month", ()),
+    ],
+)
+def test_averages(question, metric, group, units):
+    parsed = parse(question, CATALOG, today=date(2026, 12, 5))
+    assert parsed.confident, parsed.unknown
+    request = parsed.request
+    assert (request.metrics, request.group, request.average) == ([metric], group, units)
+
+
+@pytest.mark.parametrize(
+    "question, divisor",
+    [
+        ("doanh thu trung bình mỗi tháng năm 2026", "NULLIF(12, 0)"),
+        ("doanh thu trung bình tháng 2/2026", "NULLIF(28, 0)"),
+        ("doanh thu trung bình mỗi quý năm 2025", "NULLIF(4, 0)"),
+        ("doanh thu trung bình mỗi ngày theo từng tháng năm 2026", "THEN 31"),
+        ("so sánh doanh thu trung bình mỗi ngày tháng 4/2026 và tháng 5/2026", "THEN 30"),
+        ("doanh thu trung bình mỗi nhà hàng quý 2/2026", "COUNT(DISTINCT restaurant_id)"),
+    ],
+)
+def test_average_sql(question, divisor):
+    statement = verify_sql.build(parse(question, CATALOG, today=date(2026, 12, 5)).request)
+    assert divisor in statement and "average_delivered_revenue" in statement
+    for dialect, text in (("postgres", statement), ("snowflake", verify_sql.for_snowflake(statement))):
+        assert sqlglot.parse_one(text, read=dialect) is not None
+
+
+def test_average_answer_and_follow_up():
+    row = {"delivered_revenue": 1200, "average_delivered_revenue": 100.0, "average_divisor": 12, "matched_records": 5}
+    result = structured.fast("doanh thu trung bình mỗi tháng năm 2026", CATALOG, runner=lambda _: [row], **SCOPE)
+    assert "trung bình mỗi tháng: 100 đồng (tổng 1.200 đồng, chia cho 12)" in result["answer"]
+    follow = read("còn năm 2025?", state=result["conversation_state"]).request
+    assert (follow.metrics, follow.average) == (["delivered_revenue"], ("month",))
+
+
+def test_month_listing_names_months_without_records():
+    rows = [{"period": f"2026-{m:02d}-01", "delivered_revenue": 1, "matched_records": 1} for m in range(1, 13) if m != 7]
+    result = structured.fast("doanh thu theo từng tháng năm 2026", CATALOG, runner=lambda _: rows, **SCOPE)
+    assert "Không có bản ghi nào trong tháng 7/2026 " in result["answer"]

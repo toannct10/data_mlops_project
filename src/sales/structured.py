@@ -7,10 +7,10 @@ instead of being given a figure for a different question.
 
 import logging
 import re
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from src.sales import verify_sql
-from src.sales.request_parser import WEAK, parse, problem
+from src.sales.request_parser import WEAK, parse, problem, settle_average
 from src.sales.semantic_plan import plain
 from src.sales.vietnamese import LABELS, number, value_text
 
@@ -76,8 +76,21 @@ def period_text(request):
     return joined
 
 
+UNIT_NAMES = {"day": "ngày", "month": "tháng", "quarter": "quý", "restaurant": "nhà hàng"}
+
+
+def per_text(request):
+    return " ".join("mỗi " + UNIT_NAMES[u] for u in sorted(request.average, key=lambda u: u != "restaurant"))
+
+
+def metric_label(request, metric):
+    label = LABELS.get(metric, metric)
+    return f"{label} trung bình {per_text(request)}" if request.average else label
+
+
 def reading_text(request, catalog):
-    parts = [", ".join(LABELS.get(m, m) for m in request.metrics), scope_text(request, catalog), period_text(request)]
+    parts = [", ".join(metric_label(request, m) for m in request.metrics), scope_text(request, catalog),
+             period_text(request)]
     if request.group != "none":
         parts.append("theo " + GROUP_NAMES[request.group])
     if request.order != "none":
@@ -94,6 +107,8 @@ def reading_text(request, catalog):
 def canonical_question(request):
     """A wording of ``request`` that the rules understand without the model."""
     metrics = " và ".join(PHRASES[m] for m in request.metrics[:2]) or "doanh thu"
+    if request.average:
+        metrics += " trung bình " + per_text(request)
     when = " và ".join(
         p.label().replace("từ ", "từ ngày ", 1).replace(" đến ", " đến ngày ") if p.label().startswith("từ ")
         else p.label() for p in request.periods)
@@ -132,6 +147,7 @@ CUES = {
     "day": r"\b(?:ngay|hom)\b",
 }
 RANKING = r"\bnhat\b|\btop\b|dung dau|dan dau|cuoi bang|dung cuoi|\bvo dich\b"
+COMPARING = r"\bso\b|\bhon\b|\bkem\b|\bkhac\b|chenh|thay doi|\btang\b|\bgiam\b|\bvoi\b"
 # The same subject counted in records and in money.
 IN_MONEY = {"cancelled_orders": "cancelled_value", "refunded_orders": "refunded_value",
             "total_orders": "delivered_revenue", "delivered_orders": "delivered_revenue"}
@@ -159,16 +175,29 @@ def merge(parsed, reading, question):
             request.restaurant_ids = []
     if request.order == "none" and request.group != "none" and re.search(RANKING, q):
         request.order = reading.order
-    if request.calculation == "value":
+    if request.calculation == "value" and (reading.calculation != "compare" or re.search(COMPARING, q)):
         request.calculation = reading.calculation
     if request.calculation == "share" and request.group == "none" and not request.restaurant_ids:
         request.calculation = "value"
-    return request
+    if request.group in request.average:
+        request.group, request.order = "none", "none"
+    return settle_average(request)
+
+
+def missing_months(request, rows):
+    """Months of a month-by-month listing that have no record and so no row."""
+    if request.group != "month" or request.order != "none" or request.calculation != "value" or request.threshold:
+        return []
+    listed = {str(row.get("period"))[:7] for row in rows}
+    wanted = [piece.start for piece in verify_sql.segments(request)]
+    return [f"tháng {day.month}/{day.year}" for day in wanted if f"{day:%Y-%m}" not in listed]
 
 
 def present(request, rows, catalog):
-    first = request.metrics[0]
+    first = verify_sql.result_name(request, request.metrics[0])
     shown = [m for m in verify_sql.columns(request.metrics) if rows and m in rows[0]]
+    if request.average:
+        shown = [verify_sql.result_name(request, m) for m in shown]
     names = {str(r["restaurant_id"]): r["restaurant_name"] for r in catalog}
 
     def label(row):
@@ -188,8 +217,27 @@ def present(request, rows, catalog):
             parts.append(match.label() if match else str(row["period_start"]))
         return " · ".join(parts)
 
+    def title(name):
+        metric = name.removeprefix("average_") if request.average else name
+        return metric_label(request, metric)
+
+    def amount(name, value):
+        metric = name.removeprefix("average_") if request.average else name
+        if not request.average or value is None:
+            return value_text(metric, value)
+        if metric.endswith(("revenue", "value")):
+            return value_text(metric, round(value))
+        return number(value, 2)
+
+    def total_of(row, name):
+        """"(tong ... / n thang)" so the division can be checked by hand."""
+        if not request.average:
+            return ""
+        metric = name.removeprefix("average_")
+        return f" (tổng {value_text(metric, row.get(metric))}, chia cho {row.get('average_divisor')})"
+
     def facts(row):
-        return "; ".join(f"{LABELS.get(m, m)} {value_text(m, row.get(m))}" for m in shown)
+        return "; ".join(f"{title(m)} {amount(m, row.get(m))}{total_of(row, m)}" for m in shown)
 
     notes = []
     floor = verify_sql.floor_for(request)
@@ -197,16 +245,27 @@ def present(request, rows, catalog):
         notes.append(f"Chỉ xếp hạng nhóm có ít nhất {floor[1]} {'đơn' if floor[0] == 'orders' else 'đánh giá hợp lệ'} để tỷ lệ có ý nghĩa.")
     if any(m in ("positive_reviews", "negative_reviews", "positive_rate", "negative_rate") for m in request.metrics):
         notes.append("Cảm xúc đánh giá là nhãn do mô hình PhoBERT suy luận.")
+    if request.average:
+        if any(u != "restaurant" for u in request.average):
+            notes.append("Trung bình theo thời gian được chia cho số ngày, tháng hoặc quý trên lịch trong kỳ.")
+            partial = any(p.start.day != 1 or (p.end + timedelta(days=1)).day != 1 for p in request.periods)
+            if partial and set(request.average) & {"month", "quarter"}:
+                notes.append("Kỳ này có tháng hoặc quý chưa trọn nên mức trung bình có thể thấp hơn thực tế.")
+        if "restaurant" in request.average:
+            notes.append("Trung bình mỗi nhà hàng chỉ chia cho các nhà hàng có bản ghi trong kỳ.")
+        notes.append("Nếu bạn muốn giá trị của một đơn hàng, hãy hỏi “giá trị trung bình mỗi đơn”.")
     if "delivered_revenue" in request.metrics:
         notes.append("Doanh thu chỉ tính đơn giao thành công.")
     if not rows or all(not row.get("matched_records") and "matched_records" in row for row in rows):
         return "Không có bản ghi phù hợp trong phạm vi này, nên không có số liệu để trả lời.", notes
+    if missing := missing_months(request, rows):
+        notes.append("Không có bản ghi nào trong " + ", ".join(missing[:12]) + " nên các tháng này không được liệt kê.")
 
     if request.calculation == "share":
-        lines = [f"- {label(r)}: {value_text(first, r[first])}, chiếm {number(r['share_percent'] or 0, 2)}%" for r in rows]
+        lines = [f"- {label(r)}: {amount(first, r[first])}, chiếm {number(r['share_percent'] or 0, 2)}%" for r in rows]
         total = rows[0]["system_total"]
         head = (f"Tổng cộng {number(rows[0]['combined_share_percent'] or 0, 2)}% trên toàn hệ thống "
-                f"({LABELS.get(first, first)} toàn hệ thống: {value_text(first, total)}).")
+                f"({title(first)} toàn hệ thống: {amount(first, total)}).")
         return head + "\n\n" + "\n".join(lines), notes
     if request.calculation == "compare" and len(request.periods) > 1:
         lines = []
@@ -215,8 +274,8 @@ def present(request, rows, catalog):
             if row.get("change_value") is not None:
                 change = row["change_value"]
                 direction = "tăng" if change > 0 else "giảm" if change < 0 else "không đổi"
-                unit = (number(abs(change) * 100, 2) + " điểm phần trăm") if first.endswith("rate") else value_text(first, abs(change))
-                line += f" → {LABELS.get(first, first)} {direction} {unit}"
+                unit = (number(abs(change) * 100, 2) + " điểm phần trăm") if first.endswith("rate") else amount(first, abs(change))
+                line += f" → {title(first)} {direction} {unit}"
                 if row.get("change_percent") is not None:
                     line += f" ({number(row['change_percent'], 2)}%)"
             lines.append(line)
@@ -227,11 +286,11 @@ def present(request, rows, catalog):
         a, b = rows
         gap = abs((a[first] or 0) - (b[first] or 0))
         higher = a if (a[first] or 0) >= (b[first] or 0) else b
-        unit = (number(gap * 100, 2) + " điểm phần trăm") if first.endswith("rate") else value_text(first, gap)
+        unit = (number(gap * 100, 2) + " điểm phần trăm") if first.endswith("rate") else amount(first, gap)
         lines = [f"- {label(r)}: {facts(r)}" for r in rows]
-        return f"{label(higher)} cao hơn {unit} về {LABELS.get(first, first)}.\n\n" + "\n".join(lines), notes
+        return f"{label(higher)} cao hơn {unit} về {title(first)}.\n\n" + "\n".join(lines), notes
     if len(rows) == 1 and not label(rows[0]):
-        return "\n".join(f"- {LABELS.get(m, m).capitalize()}: {value_text(m, rows[0].get(m))}" for m in shown), notes
+        return "\n".join(f"- {title(m).capitalize()}: {amount(m, rows[0].get(m))}{total_of(rows[0], m)}" for m in shown), notes
     ranked = request.order != "none"
     lines = [f"{r['rank_position']}. {label(r)}: {facts(r)}" if ranked else f"- {label(r)}: {facts(r)}" for r in rows[:36]]
     if ranked and len(rows) > (request.limit or 1):
@@ -262,7 +321,8 @@ def execute(request, catalog, *, source, runner=None, usage=None):
     plan = {
         "route": "structured", "metric": request.metrics[0], "metrics": request.metrics,
         "dimension": request.group, "order": request.order, "limit": request.limit,
-        "calculation": request.calculation, "restaurant_ids": request.restaurant_ids,
+        "calculation": request.calculation, "average_per": list(request.average),
+        "restaurant_ids": request.restaurant_ids,
         "start_date": str(start), "end_date": str(end),
         "periods": [[str(p.start), str(p.end)] for p in request.periods],
         "understood_by": "Qwen" if source == "model" else "rules",
@@ -292,7 +352,8 @@ def execute(request, catalog, *, source, runner=None, usage=None):
             "analytics_route": "structured",
             "analytics_dimension": request.group,
             "previous_metrics": request.metrics,
-            "previous_intent": f"structured:{request.order}:{request.calculation}:{request.limit or ''}",
+            "previous_intent": f"structured:{request.order}:{request.calculation}:{request.limit or ''}"
+                               f":{'+'.join(request.average)}",
         },
     }
 
