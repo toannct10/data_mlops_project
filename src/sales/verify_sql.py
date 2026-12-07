@@ -3,7 +3,7 @@
 Every value is written into the statement, so the text shown to the user is exactly
 what ran and can be pasted into any SQL client. Only validated restaurant IDs, dates,
 integers and fixed identifiers are ever interpolated. The same text runs on Snowflake
-after the two table names are swapped.
+after the table names are swapped.
 """
 
 import os
@@ -291,10 +291,10 @@ def for_snowflake(statement):
     database = os.getenv("SNOWFLAKE_DATABASE") or "FOODY_PORTABLE"
     swaps = {
         TABLES["orders"]: f"{database}.STAGING.STG_ORDERS",
-        TABLES["reviews"]: f"{database}.STAGING.STG_REVIEWS",
+        # CROSS_REVIEWS holds the same review set as the PostgreSQL view.
+        TABLES["reviews"]: f"{database}.STAGING.CROSS_REVIEWS",
+        ASPECT_TABLE: f"{database}.STAGING.STG_REVIEW_ASPECTS",
     }
-    if ASPECT_TABLE in statement:
-        return None  # Aspect labels are not loaded into the warehouse.
     for source, target in swaps.items():
         statement = re.sub(re.escape(source) + r"\b", target, statement)
     return statement

@@ -103,7 +103,7 @@ def show_sql(details):
         st.markdown("**PostgreSQL** (nguồn web đang dùng)")
         st.code(statement, language="sql")
         if verify.get("snowflake"):
-            st.markdown("**Snowflake** (chỉ khớp với dữ liệu đã được đồng bộ lên kho)")
+            st.markdown("**Snowflake** (đơn mới đặt từ web cần vài phút để đồng bộ lên kho)")
             st.code(verify["snowflake"], language="sql")
         if verify.get("note"):
             st.caption(verify["note"])

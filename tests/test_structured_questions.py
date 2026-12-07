@@ -297,3 +297,8 @@ def test_month_listing_names_months_without_records():
     rows = [{"period": f"2026-{m:02d}-01", "delivered_revenue": 1, "matched_records": 1} for m in range(1, 13) if m != 7]
     result = structured.fast("doanh thu theo từng tháng năm 2026", CATALOG, runner=lambda _: rows, **SCOPE)
     assert "Không có bản ghi nào trong tháng 7/2026 " in result["answer"]
+
+
+def test_snowflake_statement_uses_the_matching_warehouse_objects():
+    text = verify_sql.for_snowflake("SELECT 1 FROM ai_cross.reviews r JOIN ai_cross.review_aspects a ON 1 = 1")
+    assert "STAGING.CROSS_REVIEWS r" in text and "STAGING.STG_REVIEW_ASPECTS a" in text and "ai_cross" not in text

@@ -249,7 +249,8 @@ try {
             Write-Host 'PostgreSQL: host localhost, port 5434, database foody, user foody_ai_readonly'
             Write-Host 'Keep this window open. Press Ctrl+C to close the tunnel.'
             $sshArgs = Get-SshArgs
-            & ssh -t -L 5434:127.0.0.1:5434 @sshArgs 'sudo kubectl --kubeconfig /root/.kube/config -n foody port-forward svc/postgres 5434:5432'
+            # A forwarder from a dropped session can outlive it and keep the server's port busy.
+            & ssh -t -L 5434:127.0.0.1:5434 @sshArgs 'sudo fuser -s -k 5434/tcp; sleep 1; sudo kubectl --kubeconfig /root/.kube/config -n foody port-forward svc/postgres 5434:5432'
         }
         'sync' { Enable-Sync }
         'ssh' { $null = Get-Instance; Update-SshRule; $sshArgs = Get-SshArgs; & ssh @sshArgs }
