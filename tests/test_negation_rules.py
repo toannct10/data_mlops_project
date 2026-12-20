@@ -52,6 +52,53 @@ def test_negated_criticism_is_left_alone():
     assert not changed and aspects[0]["sentiment"] == "positive"
 
 
+def test_short_drink_complaint_becomes_negative():
+    given = [
+        {"label": "DRINKS#QUALITY", "sentiment": "positive", "score": 0.45},
+        {"label": "DRINKS#STYLE&OPTIONS", "sentiment": "positive", "score": 0.5},
+    ]
+    aspects, changed = correct_aspects("thức uống dở", given)
+    assert changed and overall_sentiment(aspects)[0] == "NEGATIVE"
+
+
+def test_price_complaint_with_noisy_positive_is_negative():
+    given = [
+        {"label": "DRINKS#PRICES", "sentiment": "negative", "score": 0.32},
+        {"label": "DRINKS#QUALITY", "sentiment": "negative", "score": 0.32},
+        {"label": "DRINKS#STYLE&OPTIONS", "sentiment": "positive", "score": 0.32},
+        {"label": "RESTAURANT#GENERAL", "sentiment": "negative", "score": 0.37},
+    ]
+    assert overall_sentiment(given)[0] == "NEUTRAL"  # what the model alone gives
+    aspects, changed = correct_aspects("Nước uống quá dở không xứng đáng với số tiền bỏ ra", given)
+    assert changed and overall_sentiment(aspects)[0] == "NEGATIVE"
+
+
+def test_complaint_without_quality_aspect_adds_drink_aspect():
+    aspects, _ = correct_aspects("trà dở", [])
+    assert [a["label"] for a in aspects] == ["DRINKS#QUALITY"]
+
+
+def test_unrelated_words_with_do_are_not_complaints():
+    given = [{"label": "SERVICE#GENERAL", "sentiment": "positive", "score": 0.9}]
+    for text in ("Do hôm nay đông nên phục vụ hơi chậm", "Quán ở đó rất đẹp", "Đồ uống dở dang"):
+        aspects, changed = correct_aspects(text, given)
+        assert not changed and aspects == given
+
+
+def test_neutral_review_stays_neutral():
+    given = [{"label": "FOOD#QUALITY", "sentiment": "neutral", "score": 0.46}]
+    aspects, changed = correct_aspects("Món bình thường, phục vụ cũng bình thường", given)
+    assert not changed and overall_sentiment(aspects)[0] == "NEUTRAL"
+
+
+def test_strong_praise_survives_a_complaint():
+    given = [{"label": "SERVICE#GENERAL", "sentiment": "positive", "score": 0.92},
+             {"label": "DRINKS#QUALITY", "sentiment": "neutral", "score": 0.4}]
+    aspects, _ = correct_aspects("Nước dở nhưng nhân viên rất nhiệt tình", given)
+    assert {a["label"]: a["sentiment"] for a in aspects} == {
+        "SERVICE#GENERAL": "positive", "DRINKS#QUALITY": "negative"}
+
+
 def test_praise_keeps_model_output():
     given = [{"label": "RESTAURANT#GENERAL", "sentiment": "positive", "score": 0.91}]
     aspects, changed = correct_aspects("Trà ngon, sẽ ghé lại", given)

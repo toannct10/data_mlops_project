@@ -1,14 +1,17 @@
-"""Deterministic correction of PhoBERT aspect output for negated revisit intent.
+"""Deterministic correction of PhoBERT aspect output for explicit complaints.
 
-PhoBERT reads "ghé lại" as praise and misses the negation in "không bao giờ ghé lại",
-so such a review was shown as POSITIVE. This module never changes the stored
-prediction; callers use it as a read-time projection.
+PhoBERT reads "ghé lại" as praise, misses the negation in "không bao giờ ghé lại", and
+does not treat "dở" (bad) in a short drink review as a complaint, so such reviews were shown
+as POSITIVE or NEUTRAL. This module never changes the stored prediction; callers use it
+as a read-time projection.
 """
 
 import re
 import unicodedata
 
-CORRECTION_VERSION = "negation-v1"
+CORRECTION_VERSION = "negation-v2"
+# A positive aspect below this score cannot outweigh an explicit complaint in the same text.
+WEAK_POSITIVE = 0.6
 
 _VERBS = r"(?:quay lai|quay tro lai|ghe lai|ghe|den lai|den(?!\s+noi)|mua lai|mua|order lai|an lai|uong lai|ung ho|tro lai)"
 # "khong bao gio ghe lai", "se khong quay lai", "khong den nua", "het ghe", "khong co lan sau".
@@ -20,7 +23,15 @@ _REVISIT_REFUSAL = re.compile(
 )
 # "khong the khong quay lai" is a double negative, i.e. praise.
 _DOUBLE_NEGATIVE = re.compile(r"\bkhong\s+(?:the|the nao|nen)\s+khong\b|\bkhong\s+the\s+nao\s+khong\b")
-_FOOD_CRITICISM = re.compile(r"(?<!khong )(?<!chang )(?<!cha )(?<!dau )(?<!ko )\bdo\b(?!\s+(?:dang|an|uong))")
+# Matched on accented text: without accents "dở" collides with "do" (because) and "đó".
+_BAD_TASTE = re.compile(
+    r"(?<![\w])(?<!không )(?<!chẳng )(?<!chả )(?<!đâu )(?<!ko )dở(?![\w])(?!\s+dang)"
+)
+_BAD_VALUE = re.compile(
+    r"\bkhong\s+xung\s+(?:dang|voi)\b|\buong\s+tien\b|\bphi\s+tien\b|\bdat\s+ma\s+(?:do|te|khong ngon)\b"
+)
+_DRINK_WORDS = re.compile(r"\b(?:uong|nuoc|tra|cafe|ca phe|sinh to|matcha|tra sua|do uong|thuc uong)\b")
+_QUALITY = {"FOOD#QUALITY", "DRINKS#QUALITY"}
 
 
 def _fold(text):
@@ -29,31 +40,63 @@ def _fold(text):
     return re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", text)).strip()
 
 
+def _accented(text):
+    return re.sub(r"\s+", " ", unicodedata.normalize("NFC", str(text or "").lower())).strip()
+
+
 def refuses_to_return(text):
     folded = _fold(text)
     return bool(_REVISIT_REFUSAL.search(folded)) and not _DOUBLE_NEGATIVE.search(folded)
 
 
-def criticises_food(text):
-    return bool(_FOOD_CRITICISM.search(_fold(text)))
+def criticises_taste(text):
+    return bool(_BAD_TASTE.search(_accented(text)))
+
+
+def criticises_value(text):
+    return bool(_BAD_VALUE.search(_fold(text)))
+
+
+def _negate(item):
+    item["sentiment"], item["score"], item["corrected_by"] = "negative", None, CORRECTION_VERSION
 
 
 def correct_aspects(text, aspects):
     """Return ``(aspects, changed)``; the input list is not modified."""
     result = [dict(item) for item in aspects]
-    changed = False
-    if refuses_to_return(text):
-        for item in result:
-            if item.get("label") == "RESTAURANT#GENERAL" and str(item.get("sentiment")).lower() != "negative":
-                item["sentiment"], item["score"], item["corrected_by"] = "negative", None, CORRECTION_VERSION
-                changed = True
-        if not any(i.get("label") == "RESTAURANT#GENERAL" for i in result):
+    original = [dict(item) for item in result]
+    refusal, taste, value = refuses_to_return(text), criticises_taste(text), criticises_value(text)
+    if not (refusal or taste or value):
+        return result, False
+
+    def is_negative(item):
+        return str(item.get("sentiment")).lower() == "negative"
+
+    if refusal:
+        general = [i for i in result if i.get("label") == "RESTAURANT#GENERAL"]
+        for item in general:
+            if not is_negative(item):
+                _negate(item)
+        if not general:
             result.append({"label": "RESTAURANT#GENERAL", "sentiment": "negative", "score": None,
                            "corrected_by": CORRECTION_VERSION})
-            changed = True
-    if criticises_food(text):
+    if taste:
+        quality = [i for i in result if i.get("label") in _QUALITY]
+        for item in quality:
+            if not is_negative(item):
+                _negate(item)
+        if not quality:
+            label = "DRINKS#QUALITY" if _DRINK_WORDS.search(_fold(text)) else "FOOD#QUALITY"
+            result.append({"label": label, "sentiment": "negative", "score": None,
+                           "corrected_by": CORRECTION_VERSION})
+    if value:
         for item in result:
-            if item.get("label") == "FOOD#QUALITY" and str(item.get("sentiment")).lower() != "negative":
-                item["sentiment"], item["score"], item["corrected_by"] = "negative", None, CORRECTION_VERSION
-                changed = True
-    return result, changed
+            if str(item.get("label", "")).endswith("#PRICES") and not is_negative(item):
+                _negate(item)
+    # A weak positive guess cannot stand next to an explicit complaint in the same review.
+    result = [
+        i for i in result
+        if not (str(i.get("sentiment")).lower() == "positive"
+                and (i.get("score") is None or i["score"] < WEAK_POSITIVE))
+    ]
+    return result, result != original
