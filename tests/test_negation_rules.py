@@ -1,0 +1,58 @@
+import pytest
+
+from src.ordering.negation_rules import correct_aspects, refuses_to_return
+from src.ordering.sentiment import overall_sentiment
+
+
+@pytest.mark.parametrize("text", [
+    "Nước dở, không bao giờ ghé lại lần hai",
+    "Không bao giờ ghé lại lần hai",
+    "Sẽ không quay lại nữa",
+    "Không đến nữa đâu",
+    "Chẳng bao giờ mua lại",
+    "Không có lần sau",
+])
+def test_refusal_to_return_is_detected(text):
+    assert refuses_to_return(text)
+
+
+@pytest.mark.parametrize("text", [
+    "Trà ngon, sẽ ghé lại",
+    "Không thể không quay lại",
+    "Không đến nỗi tệ, sẽ quay lại",
+    "Quán đẹp, không bao giờ chán",
+    "",
+])
+def test_praise_is_not_flagged(text):
+    assert not refuses_to_return(text)
+
+
+def test_reported_review_becomes_negative():
+    text = "Nước dở, không bao giờ ghé lại lần hai"
+    model_output = [{"label": "RESTAURANT#GENERAL", "sentiment": "positive", "score": 0.7}]
+    aspects, changed = correct_aspects(text, model_output)
+    assert changed
+    assert overall_sentiment(aspects)[0] == "NEGATIVE"
+    assert model_output[0]["sentiment"] == "positive"  # input is not modified
+
+
+def test_missing_general_aspect_is_added_for_refusal():
+    aspects, changed = correct_aspects("Không bao giờ quay lại", [])
+    assert changed and aspects[0]["label"] == "RESTAURANT#GENERAL"
+    assert overall_sentiment(aspects)[0] == "NEGATIVE"
+
+
+def test_food_criticism_flips_non_negative_food_aspect():
+    aspects, changed = correct_aspects("Nước dở", [{"label": "FOOD#QUALITY", "sentiment": "neutral", "score": 0.48}])
+    assert changed and aspects[0]["sentiment"] == "negative"
+
+
+def test_negated_criticism_is_left_alone():
+    aspects, changed = correct_aspects("Nước không dở", [{"label": "FOOD#QUALITY", "sentiment": "positive", "score": 0.6}])
+    assert not changed and aspects[0]["sentiment"] == "positive"
+
+
+def test_praise_keeps_model_output():
+    given = [{"label": "RESTAURANT#GENERAL", "sentiment": "positive", "score": 0.91}]
+    aspects, changed = correct_aspects("Trà ngon, sẽ ghé lại", given)
+    assert not changed and aspects == given

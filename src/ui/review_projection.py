@@ -8,9 +8,10 @@ import hashlib
 from functools import lru_cache
 from pathlib import Path
 
+from src.ordering.negation_rules import CORRECTION_VERSION, correct_aspects
 from src.ordering.sentiment import overall_sentiment
 
-PROJECTION_VERSION = "gate-first-v2"
+PROJECTION_VERSION = "gate-first-v3+" + CORRECTION_VERSION
 
 
 @lru_cache(maxsize=1)
@@ -45,6 +46,8 @@ def project_analysis(text, analysis):
             if analysis["status"] != "SUCCESS":
                 return analysis
             result = dict(analysis["result"])
+            # Fix known model blind spots (negated revisit intent) without touching stored data.
+            result["aspects"], _ = correct_aspects(text, result.get("aspects", []))
             # Do not infer sentiment from stars or trust a legacy cached aggregate.
             result["overall_sentiment"] = overall_sentiment(result.get("aspects", []))[0]
         else:
