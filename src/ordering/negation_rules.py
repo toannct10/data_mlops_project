@@ -9,7 +9,7 @@ as a read-time projection.
 import re
 import unicodedata
 
-CORRECTION_VERSION = "negation-v2"
+CORRECTION_VERSION = "negation-v3"
 # A positive aspect below this score cannot outweigh an explicit complaint in the same text.
 WEAK_POSITIVE = 0.6
 
@@ -26,6 +26,11 @@ _DOUBLE_NEGATIVE = re.compile(r"\bkhong\s+(?:the|the nao|nen)\s+khong\b|\bkhong\
 # Matched on accented text: without accents "dở" collides with "do" (because) and "đó".
 _BAD_TASTE = re.compile(
     r"(?<![\w])(?<!không )(?<!chẳng )(?<!chả )(?<!đâu )(?<!ko )dở(?![\w])(?!\s+dang)"
+)
+# Taste complaints written with negation: "khong hop khau vi", "khong vua mieng", "kho uong".
+_BAD_TASTE_PHRASE = re.compile(
+    r"\bkhong\s+(?:hop|hop\s+voi)\s+(?:khau\s+vi|vi|mieng)\b|\bkhong\s+vua\s+mieng\b"
+    r"|\bkhong\s+dung\s+vi\b|\bkho\s+(?:uong|an|nuot)\b|\bkhong\s+ngon\b"
 )
 _BAD_VALUE = re.compile(
     r"\bkhong\s+xung\s+(?:dang|voi)\b|\buong\s+tien\b|\bphi\s+tien\b|\bdat\s+ma\s+(?:do|te|khong ngon)\b"
@@ -50,7 +55,10 @@ def refuses_to_return(text):
 
 
 def criticises_taste(text):
-    return bool(_BAD_TASTE.search(_accented(text)))
+    if _BAD_TASTE.search(_accented(text)):
+        return True
+    folded = _fold(text)
+    return bool(_BAD_TASTE_PHRASE.search(folded)) and not _DOUBLE_NEGATIVE.search(folded)
 
 
 def criticises_value(text):

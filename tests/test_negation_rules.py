@@ -85,6 +85,28 @@ def test_unrelated_words_with_do_are_not_complaints():
         assert not changed and aspects == given
 
 
+def test_not_to_my_taste_is_negative_even_when_model_finds_nothing():
+    aspects, changed = correct_aspects("dồ uống không hợp khẩu vị với tôi", [])
+    assert changed and [a["label"] for a in aspects] == ["DRINKS#QUALITY"]
+    assert overall_sentiment(aspects)[0] == "NEGATIVE"
+
+
+def test_not_to_my_taste_overrides_weak_positive():
+    given = [
+        {"label": "DRINKS#QUALITY", "sentiment": "positive", "score": 0.38},
+        {"label": "DRINKS#STYLE&OPTIONS", "sentiment": "positive", "score": 0.35},
+    ]
+    aspects, _ = correct_aspects("đồ uống không hợp khẩu vị với tôi", given)
+    assert overall_sentiment(aspects)[0] == "NEGATIVE"
+
+
+def test_taste_praise_and_double_negative_are_not_flagged():
+    given = [{"label": "DRINKS#QUALITY", "sentiment": "positive", "score": 0.8}]
+    for text in ("Đồ uống hợp khẩu vị, không chỉ ngon mà còn rẻ", "Không thể không ngon"):
+        aspects, changed = correct_aspects(text, given)
+        assert not changed and aspects == given
+
+
 def test_neutral_review_stays_neutral():
     given = [{"label": "FOOD#QUALITY", "sentiment": "neutral", "score": 0.46}]
     aspects, changed = correct_aspects("Món bình thường, phục vụ cũng bình thường", given)
