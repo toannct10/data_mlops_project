@@ -1,0 +1,38 @@
+{
+  "provenance": {
+    "kind": "reported_results",
+    "statement": "Values transcribed from the project report, section 5 'Inference Optimization Benchmark' (Tables 23 and 24). They were measured by the project team before scripts/benchmark_inference.py existed. This file is NOT raw output of that script, and per-request logs of the original runs were not kept.",
+    "transcribed_on": "2026-12-21",
+    "how_to_reproduce": "scripts/benchmark_inference.py qwen|phobert; compare a new run against these values and record the new run date instead of editing this file."
+  },
+  "qwen": {
+    "model": "Qwen2.5-3B-Instruct",
+    "runtime": "llama.cpp, CPU only",
+    "machine": "AWS EC2 t3.xlarge, 4 vCPU Intel Xeon Platinum 8175M",
+    "method": "10 distinct evidence prompts repeated twice (20 requests), temperature 0",
+    "valid_definition": "Share of answers passing the citation and grounding rules on the 10 prompts. It does not show that Q4_K_M is more accurate than FP16 in general.",
+    "rows": [
+      {"config": "FP16, 4 threads",   "file_mb": 6801, "rss_mb": 6895, "mean_s": 23.4, "p95_s": 37.8, "ms_per_token": 342, "valid_percent": 80},
+      {"config": "Q4_K_M, 4 threads", "file_mb": 2105, "rss_mb": 3610, "mean_s": 13.1, "p95_s": 17.3, "ms_per_token": 147, "valid_percent": 100},
+      {"config": "Q4_K_M, 2 threads", "file_mb": 2105, "rss_mb": 3729, "mean_s": 23.0, "p95_s": 31.7, "ms_per_token": 266, "valid_percent": 100}
+    ],
+    "reported_changes_q4_k_m_vs_fp16_4_threads": {
+      "mean_latency_percent": -44,
+      "ms_per_token_percent": -57,
+      "resident_memory_percent": -48
+    }
+  },
+  "phobert_absa": {
+    "dataset": "VLSP 2018 Restaurant test set, 500 reviews",
+    "machine": "AMD Ryzen 9 5900HX, 4 threads, batch size 1",
+    "preprocessing_note": "Production preprocessing without VnCoreNLP word segmentation, which is why FP32 pair F1 (0.6755) is below the training result (0.6995).",
+    "rows": [
+      {"variant": "FP32 (production)", "weights_mb": 540, "rss_mb": 1585, "mean_ms": 226.1, "p95_ms": 347.2, "pair_f1": 0.6755, "aspect_f1": 0.8015},
+      {"variant": "Dynamic INT8",      "weights_mb": 284, "rss_mb": 1977, "mean_ms": 119.5, "p95_ms": 195.5, "pair_f1": 0.6110, "aspect_f1": 0.7539}
+    ],
+    "reported_notes": [
+      "INT8 reduced latency by 47% and weight size by 47% but lost 6.45 points of pair F1, so production keeps FP32.",
+      "INT8 resident memory includes converting the FP32 model to INT8 at load time."
+    ]
+  }
+}
